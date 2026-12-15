@@ -159,6 +159,7 @@
     feedbackForm: document.getElementById("feedback-form"),
     fbTopic: document.getElementById("fb-topic"),
     fbNotes: document.getElementById("fb-notes"),
+    feedbackStatus: document.getElementById("feedback-status"),
     toastRegion: document.getElementById("toast-region"),
   };
 
@@ -548,7 +549,7 @@
     const mentorBookings = state.bookings.filter((b) => b.mentorId === active.id);
 
     if (els.activeAvatarBtn) {
-      els.activeAvatarBtn.innerHTML = renderMemberAvatar(active, "member-avatar-md");
+      els.activeAvatarBtn.innerHTML = `${renderMemberAvatar(active, "member-avatar-sm")}<span>Avatar</span>`;
     }
 
     els.memberSwitcher.innerHTML = state.members
@@ -742,7 +743,14 @@
     els.marketResultsMeta.textContent = `Showing ${items.length} of ${state.offers.length} offers`;
 
     if (items.length === 0) {
-      els.offersGrid.innerHTML = `<div class="empty-state">No skill offers match your search or filters.</div>`;
+      els.offersGrid.innerHTML = `
+        <div class="empty-state">
+          <div>No skill offers match your search or filters.</div>
+          <button type="button" class="btn btn-secondary btn-sm" style="margin-top:10px;" data-clear-filters="true">
+            Clear Filters
+          </button>
+        </div>
+      `;
       return;
     }
 
@@ -1187,10 +1195,18 @@
 
   els.memberSwitcher.addEventListener("change", (e) => {
     state.activeMemberId = e.target.value;
+    draftSlots = [];
+    els.createOfferForm.reset();
+    els.offerCost.value = "3";
+    const defaultSlot = new Date(Date.now() + 24 * 3600000);
+    defaultSlot.setMinutes(0, 0, 0);
+    els.slotDatetimeInput.value = toLocalInputValue(defaultSlot);
+    els.historyModal.hidden = true;
     setInlineAlert(els.marketFeedback, "");
     setInlineAlert(els.sessionsFeedback, "");
     setInlineAlert(els.createOfferFeedback, "");
     setInlineAlert(els.mentorBookingsFeedback, "");
+    setInlineAlert(els.feedbackStatus, "");
     saveState();
     renderAll();
     showToast(`Switched active member to ${getActiveMember().name}`);
@@ -1204,12 +1220,21 @@
     selectedCategory = "All";
     selectedLevel = "All";
     sessionStatusFilter = "All";
+    scheduleOpen = false;
+    els.scheduleDrawer.hidden = true;
+    els.toggleScheduleBtn.textContent = "7-Day Schedule";
+    els.toggleScheduleBtn.setAttribute("aria-expanded", "false");
+    els.historyModal.hidden = true;
+    els.createOfferForm.reset();
+    els.offerCost.value = "3";
+    els.fbNotes.value = "";
     els.searchInput.value = "";
     els.sortSelect.value = "rating_desc";
     customTheme = { ...DEFAULT_CUSTOM_THEME };
     saveCustomTheme(customTheme);
     applyTheme("light", true);
     populateStaticControls();
+    switchTab("marketplace");
     els.levelPills.forEach((b) => b.classList.toggle("is-active", b.dataset.levelPill === "All"));
     els.sessionFilterBtns.forEach((b) =>
       b.classList.toggle("is-active", b.dataset.sessionFilter === "All")
@@ -1218,6 +1243,7 @@
     setInlineAlert(els.sessionsFeedback, "");
     setInlineAlert(els.createOfferFeedback, "");
     setInlineAlert(els.mentorBookingsFeedback, "");
+    setInlineAlert(els.feedbackStatus, "");
     els.simOutputBox.className = "sim-output-box";
     els.simOutputBox.textContent =
       "Click any preset above to verify refund math or booking guardrails.";
@@ -1234,6 +1260,20 @@
     const tabJump = e.target.closest("[data-tab-jump]");
     if (tabJump) {
       switchTab(tabJump.dataset.tabJump);
+      return;
+    }
+
+    const clearFiltersBtn = e.target.closest("[data-clear-filters]");
+    if (clearFiltersBtn) {
+      selectedCategory = "All";
+      selectedLevel = "All";
+      els.searchInput.value = "";
+      els.sortSelect.value = "rating_desc";
+      populateStaticControls();
+      els.levelPills.forEach((b) => b.classList.toggle("is-active", b.dataset.levelPill === "All"));
+      setInlineAlert(els.marketFeedback, "");
+      renderMarketplace();
+      showToast("Marketplace filters cleared.");
       return;
     }
 
@@ -1408,6 +1448,7 @@
     scheduleOpen = !scheduleOpen;
     els.scheduleDrawer.hidden = !scheduleOpen;
     els.toggleScheduleBtn.textContent = scheduleOpen ? "Hide Schedule" : "7-Day Schedule";
+    els.toggleScheduleBtn.setAttribute("aria-expanded", String(scheduleOpen));
   });
 
   function downloadCsv() {
@@ -1449,21 +1490,25 @@
     const raw = els.slotDatetimeInput.value;
     if (!raw) {
       setInlineAlert(els.createOfferFeedback, "Choose a date and time before clicking Add Slot.");
+      showToast("Choose a date and time first.", "error");
       return;
     }
     const parsed = new Date(raw);
     if (Number.isNaN(parsed.getTime())) {
       setInlineAlert(els.createOfferFeedback, "Invalid slot date/time.");
+      showToast("Invalid slot date/time.", "error");
       return;
     }
     const iso = Engine.formatIso(parsed);
     if (draftSlots.includes(iso)) {
       setInlineAlert(els.createOfferFeedback, "That slot is already in your list.");
+      showToast("That slot is already in your list.", "error");
       return;
     }
     draftSlots.push(iso);
     setInlineAlert(els.createOfferFeedback, "");
     renderDraftSlots();
+    showToast(`Added slot (${formatLocalDateTime(iso)})`, "success");
   });
 
   els.quickSlotBtns.forEach((btn) => {
@@ -1472,11 +1517,18 @@
       const dt = new Date(Date.now() + hours * 3600000);
       dt.setSeconds(0, 0);
       const iso = Engine.formatIso(dt);
-      if (!draftSlots.includes(iso)) {
-        draftSlots.push(iso);
-        setInlineAlert(els.createOfferFeedback, "");
-        renderDraftSlots();
+      if (draftSlots.includes(iso)) {
+        setInlineAlert(
+          els.createOfferFeedback,
+          `Quick slot (+${hours}h) is already in your list.`
+        );
+        showToast(`Quick slot (+${hours}h) already added.`, "error");
+        return;
       }
+      draftSlots.push(iso);
+      setInlineAlert(els.createOfferFeedback, "");
+      renderDraftSlots();
+      showToast(`Added slot (+${hours}h)`, "success");
     });
   });
 
@@ -1522,18 +1574,28 @@
     const email = "snehaakumari26@gmail.com";
     try {
       await navigator.clipboard.writeText(email);
+      setInlineAlert(els.feedbackStatus, `Copied ${email} to clipboard.`, "success");
       showToast(`Copied ${email} to clipboard.`, "success");
     } catch (_err) {
+      setInlineAlert(els.feedbackStatus, `Direct contact email: ${email}`, "success");
       showToast(`Contact email: ${email}`);
     }
   });
 
   els.feedbackForm.addEventListener("submit", (e) => {
     e.preventDefault();
-    const topic = encodeURIComponent(`[PeerLearning SkillSwap] ${els.fbTopic.value}`);
+    const notes = els.fbNotes.value.trim();
+    const topicLabel = els.fbTopic.value;
+    const topic = encodeURIComponent(`[PeerLearning SkillSwap] ${topicLabel}`);
     const body = encodeURIComponent(
-      `${els.fbNotes.value.trim() || "Feedback notes:"}\n\n---\nProject: PeerLearning (SkillSwap)\nRoll No: 2601030086`
+      `${notes || "Feedback notes:"}\n\n---\nProject: PeerLearning (SkillSwap)\nRoll No: 2601030086`
     );
+    setInlineAlert(
+      els.feedbackStatus,
+      `Prepared email draft to snehaakumari26@gmail.com (${topicLabel}).`,
+      "success"
+    );
+    showToast("Prepared feedback email to snehaakumari26@gmail.com.", "success");
     window.location.href = `mailto:snehaakumari26@gmail.com?subject=${topic}&body=${body}`;
   });
 

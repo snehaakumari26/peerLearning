@@ -414,15 +414,30 @@ body {
 }
 
 .avatar-switcher-btn {
-  padding: 0;
-  border: 0;
-  background: transparent;
+  padding: 3px 10px 3px 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-muted);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 650;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 7px;
   border-radius: 999px;
   flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.avatar-switcher-btn:hover {
+  background: var(--surface-tint);
+  color: var(--ink);
+}
+
+.avatar-switcher-btn * {
+  pointer-events: none;
 }
 
 .avatar-switcher-btn:focus-visible {

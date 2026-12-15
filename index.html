@@ -293,7 +293,7 @@
                   <h3 id="sessions-card-heading">My Sessions</h3>
                   <p class="card-sub" id="sessions-limit-meta">Max 3 active Booked sessions · &ge;2h 100% / &lt;2h 50% floor refund</p>
                 </div>
-                <button type="button" class="chip-btn" id="toggle-schedule-btn">
+                <button type="button" class="chip-btn" id="toggle-schedule-btn" aria-expanded="false">
                   7-Day Schedule
                 </button>
               </div>
@@ -461,6 +461,7 @@
                     placeholder="Write feedback for snehaakumari26@gmail.com..."
                   ></textarea>
                 </div>
+                <div id="feedback-status" class="inline-alert" hidden></div>
                 <button type="submit" class="btn btn-primary btn-sm btn-full">Send Feedback Email</button>
               </form>
             </section>
