@@ -1317,6 +1317,34 @@ body {
   flex: 1 1 220px;
 }
 
+.slot-eligibility-line {
+  font-size: 12px;
+  font-weight: 650;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--ink-secondary);
+}
+
+.slot-eligibility-line.is-emerald {
+  background: var(--emerald-soft);
+  border-color: var(--emerald-border);
+  color: var(--emerald-ink);
+}
+
+.slot-eligibility-line.is-amber {
+  background: var(--amber-soft);
+  border-color: var(--amber-border);
+  color: var(--amber-ink);
+}
+
+.slot-eligibility-line.is-danger {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger-ink);
+}
+
 /* Right Column: My Sessions, Mentor Desk, Feedback */
 .segmented-group {
   display: inline-flex;

@@ -754,6 +754,62 @@
       .join("");
   }
 
+  function getSlotBookingEligibility(offer, slotId, now) {
+    const refNow = now ? Engine.parseIso(now) : new Date();
+    const active = getActiveMember();
+    const balance = Engine.computeWalletBalance(active.ledger);
+    const activeBookings = Engine.activeBookingsForLearner(state, active.id);
+    const slot = (offer.slots || []).find((s) => s.id === slotId);
+
+    if (offer.mentorId === active.id) {
+      return { ok: false, tone: "amber", text: "Blocked: You cannot book your own offer." };
+    }
+    if (!slot) {
+      return { ok: false, tone: "danger", text: "Blocked: Fully Booked (0 open slots remaining)." };
+    }
+    if (slot.bookedBy || slot.bookingId) {
+      return { ok: false, tone: "danger", text: "Blocked: This slot is already taken." };
+    }
+    if (Engine.parseIso(slot.startAt).getTime() <= refNow.getTime()) {
+      return { ok: false, tone: "danger", text: "Blocked: Slot is in the past." };
+    }
+    if (balance < offer.creditCost) {
+      return {
+        ok: false,
+        tone: "danger",
+        text: `Blocked: Low credits (need ${offer.creditCost} cr, have ${balance} cr).`,
+      };
+    }
+    if (activeBookings.length >= Engine.MAX_ACTIVE_BOOKINGS) {
+      return {
+        ok: false,
+        tone: "amber",
+        text: `Blocked: ${Engine.MAX_ACTIVE_BOOKINGS}-booking active cap reached.`,
+      };
+    }
+    for (const existing of activeBookings) {
+      if (
+        Engine.slotsOverlap(
+          slot.startAt,
+          offer.durationMinutes,
+          existing.startAt,
+          existing.durationMinutes
+        )
+      ) {
+        return {
+          ok: false,
+          tone: "amber",
+          text: `Blocked: Overlaps ${existing.id} (${existing.skillTitle}).`,
+        };
+      }
+    }
+    return {
+      ok: true,
+      tone: "emerald",
+      text: `Ready to book · -${offer.creditCost} cr from your wallet.`,
+    };
+  }
+
   function renderMarketplace() {
     const active = getActiveMember();
     const now = new Date();
@@ -794,16 +850,16 @@
               : "badge-emerald";
 
         let bookingBarHtml = "";
+        let initialSlotId = null;
         if (metrics.fullyBooked) {
           bookingBarHtml = `
             <div class="offer-book-bar">
               <span class="rec-meta">0 open slots remaining in the next 7 days.</span>
-              <button type="button" class="btn btn-secondary btn-sm" disabled>
-                Fully Booked
-              </button>
+              <span class="badge badge-danger">Fully Booked</span>
             </div>
           `;
         } else {
+          initialSlotId = metrics.openSlots[0].id;
           const slotOptions = metrics.openSlots
             .map(
               (s) =>
@@ -832,6 +888,8 @@
             </div>
           `;
         }
+
+        const elig = getSlotBookingEligibility(offer, initialSlotId, now);
 
         return `
           <article class="offer-card ${metrics.fullyBooked ? "is-fully-booked" : ""}">
@@ -869,6 +927,9 @@
             </div>
 
             ${bookingBarHtml}
+            <div class="slot-eligibility-line is-${elig.tone}" data-eligibility-for="${escapeHtml(
+              offer.id
+            )}">${escapeHtml(elig.text)}</div>
           </article>
         `;
       })
@@ -987,8 +1048,8 @@
             const { amount, tier } = Engine.computeRefundAmount(b.creditCost, b.startAt, now);
             const refundText =
               tier === "full"
-                ? `>=2h: +${amount} cr (100%)`
-                : `<2h: +${amount} cr (50% floor)`;
+                ? `Cancel now: 100% full refund (+${amount} cr · >= 2h)`
+                : `Cancel now: 50% rounded-down refund (+${amount} cr · < 2h)`;
             actionsHtml = `
               <span class="badge ${tier === "full" ? "badge-emerald" : "badge-amber"}">${escapeHtml(
                 refundText
@@ -1546,7 +1607,7 @@
           <span class="badge ${res.outcome === "ALLOWED" ? "badge-emerald" : "badge-amber"}">${escapeHtml(
             res.outcome
           )}</span>
-          ${res.errorCode ? `<span class="mono-id">code: ${escapeHtml(res.errorCode)}</span>` : ""}
+          ${res.errorCode ? `<span class="mono-id">Rule: ${escapeHtml(res.errorCode)}</span>` : ""}
           <span class="mono-id">Wallet: ${res.beforeBalance} → ${res.afterBalance} cr</span>
         </div>
         <div><strong>${escapeHtml(res.title)}:</strong> ${escapeHtml(res.message)}</div>
@@ -1579,6 +1640,18 @@
 
   els.searchInput.addEventListener("input", renderMarketplace);
   els.sortSelect.addEventListener("change", renderMarketplace);
+
+  document.addEventListener("change", (e) => {
+    const slotSelect = e.target.closest("[data-slot-select]");
+    if (!slotSelect) return;
+    const offerId = slotSelect.dataset.slotSelect;
+    const offer = state.offers.find((o) => o.id === offerId);
+    const eligEl = document.querySelector(`[data-eligibility-for="${offerId}"]`);
+    if (!offer || !eligEl) return;
+    const elig = getSlotBookingEligibility(offer, slotSelect.value, new Date());
+    eligEl.className = `slot-eligibility-line is-${elig.tone}`;
+    eligEl.textContent = elig.text;
+  });
 
   els.sessionFilterBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
