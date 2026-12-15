@@ -11,7 +11,7 @@
   const AVATAR_STORAGE_KEY = "peerlearning_skillswap_avatars_v1";
   const BUDDY_STORAGE_KEY = "peerlearning_skillswap_buddy_v1";
   const DEFAULT_BUDDY_STATE = {
-    collapsed: false,
+    paused: false,
     dismissed: false,
     mood: "cozy",
     message: "Fresh SkillSwap workspace ready! Book a 30/60m session or test an edge case.",
@@ -24,24 +24,88 @@
     "Every member balance always equals 10 starting credits + sum of ledger entries.",
   ];
   const DEFAULT_MEMBER_AVATARS = {
-    "m-maya": { bg: "#c04324", accent: "#fde4dc", motif: "grid", badge: "◆" },
-    "m-aarav": { bg: "#1d4ed8", accent: "#dbeafe", motif: "brackets", badge: "◈" },
-    "m-elena": { bg: "#6d28d9", accent: "#ede9fe", motif: "nodes", badge: "✦" },
-    "m-mateo": { bg: "#b45309", accent: "#fef3c7", motif: "waves", badge: "◉" },
-    "m-chloe": { bg: "#be185d", accent: "#fce7f3", motif: "diamond", badge: "❖" },
-    "m-devon": { bg: "#0f766e", accent: "#ccfbf1", motif: "arcs", badge: "♪" },
-    "m-priya": { bg: "#3730a3", accent: "#e0e7ff", motif: "lines", badge: "✎" },
-    "m-lucas": { bg: "#15803d", accent: "#dcfce7", motif: "hex", badge: "⬡" },
+    "m-maya": {
+      bg: "#f4ded6",
+      skin: "#f0c2a2",
+      hairColor: "#2d2320",
+      hairStyle: "bob",
+      glasses: "round",
+      shirt: "#1f6e58",
+      badge: "◆",
+    },
+    "m-aarav": {
+      bg: "#dbeafe",
+      skin: "#c68b63",
+      hairColor: "#1f1d24",
+      hairStyle: "swept",
+      glasses: "rect",
+      shirt: "#1d4ed8",
+      badge: "◈",
+    },
+    "m-elena": {
+      bg: "#ede9fe",
+      skin: "#f5cfb8",
+      hairColor: "#7c3225",
+      hairStyle: "wavy",
+      glasses: "none",
+      shirt: "#6d28d9",
+      badge: "✦",
+    },
+    "m-mateo": {
+      bg: "#fef3c7",
+      skin: "#d4956b",
+      hairColor: "#241b17",
+      hairStyle: "curly",
+      glasses: "none",
+      shirt: "#b45309",
+      badge: "◉",
+    },
+    "m-chloe": {
+      bg: "#fce7f3",
+      skin: "#f3c7aa",
+      hairColor: "#272126",
+      hairStyle: "bun",
+      glasses: "none",
+      shirt: "#be185d",
+      badge: "❖",
+    },
+    "m-devon": {
+      bg: "#ccfbf1",
+      skin: "#8d583b",
+      hairColor: "#1f1a18",
+      hairStyle: "beanie",
+      glasses: "none",
+      shirt: "#0f766e",
+      badge: "♪",
+    },
+    "m-priya": {
+      bg: "#e0e7ff",
+      skin: "#b77c56",
+      hairColor: "#1c1921",
+      hairStyle: "parted",
+      glasses: "cateye",
+      shirt: "#3730a3",
+      badge: "✎",
+    },
+    "m-lucas": {
+      bg: "#dcfce7",
+      skin: "#eac0a2",
+      hairColor: "#5c4033",
+      hairStyle: "headphones",
+      glasses: "none",
+      shirt: "#15803d",
+      badge: "⬡",
+    },
   };
   const AVATAR_STYLE_CYCLE = [
-    { bg: "#c04324", accent: "#fde4dc", motif: "grid", badge: "◆" },
-    { bg: "#1d4ed8", accent: "#dbeafe", motif: "brackets", badge: "◈" },
-    { bg: "#6d28d9", accent: "#ede9fe", motif: "nodes", badge: "✦" },
-    { bg: "#b45309", accent: "#fef3c7", motif: "waves", badge: "◉" },
-    { bg: "#be185d", accent: "#fce7f3", motif: "diamond", badge: "❖" },
-    { bg: "#0f766e", accent: "#ccfbf1", motif: "arcs", badge: "♪" },
-    { bg: "#3730a3", accent: "#e0e7ff", motif: "lines", badge: "✎" },
-    { bg: "#15803d", accent: "#dcfce7", motif: "hex", badge: "⬡" },
+    { bg: "#f4ded6", shirt: "#1f6e58", glasses: "round", badge: "◆" },
+    { bg: "#dbeafe", shirt: "#1d4ed8", glasses: "rect", badge: "◈" },
+    { bg: "#ede9fe", shirt: "#6d28d9", glasses: "none", badge: "✦" },
+    { bg: "#fef3c7", shirt: "#b45309", glasses: "round", badge: "◉" },
+    { bg: "#fce7f3", shirt: "#be185d", glasses: "cateye", badge: "❖" },
+    { bg: "#ccfbf1", shirt: "#0f766e", glasses: "none", badge: "♪" },
+    { bg: "#e0e7ff", shirt: "#3730a3", glasses: "cateye", badge: "✎" },
+    { bg: "#dcfce7", shirt: "#15803d", glasses: "rect", badge: "⬡" },
   ];
   const ALLOWED_THEMES = [
     "light",
@@ -126,9 +190,8 @@
     walletAvatarSlot: document.getElementById("wallet-avatar-slot"),
     buddyCard: document.getElementById("buddy-card"),
     buddyMoodBadge: document.getElementById("buddy-mood-badge"),
-    buddyCollapseBtn: document.getElementById("buddy-collapse-btn"),
+    buddyPauseBtn: document.getElementById("buddy-pause-btn"),
     buddyDismissBtn: document.getElementById("buddy-dismiss-btn"),
-    buddyBody: document.getElementById("buddy-body"),
     buddySpriteBtn: document.getElementById("buddy-sprite-btn"),
     buddyStatusText: document.getElementById("buddy-status-text"),
     buddySubMeta: document.getElementById("buddy-sub-meta"),
@@ -321,11 +384,12 @@
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") {
           Object.keys(defaults).forEach((id) => {
-            if (parsed[id] && parsed[id].bg && parsed[id].accent && parsed[id].motif) {
+            if (parsed[id] && parsed[id].bg && parsed[id].shirt && parsed[id].hairStyle) {
               defaults[id] = {
+                ...defaults[id],
                 bg: normalizeHex(parsed[id].bg, defaults[id].bg),
-                accent: normalizeHex(parsed[id].accent, defaults[id].accent),
-                motif: String(parsed[id].motif),
+                shirt: normalizeHex(parsed[id].shirt, defaults[id].shirt),
+                glasses: String(parsed[id].glasses || defaults[id].glasses),
                 badge: String(parsed[id].badge || defaults[id].badge),
               };
             }
@@ -349,56 +413,103 @@
   }
 
   function getAvatarSpec(memberId) {
-    return memberAvatars[memberId] || DEFAULT_MEMBER_AVATARS[memberId] || AVATAR_STYLE_CYCLE[0];
+    return memberAvatars[memberId] || DEFAULT_MEMBER_AVATARS[memberId] || DEFAULT_MEMBER_AVATARS["m-maya"];
   }
 
-  function avatarMotifSvg(motif, accent) {
-    if (motif === "grid") {
-      return `<path d="M6 14h28M6 26h28M14 6v28M26 6v28" stroke="${accent}" stroke-opacity="0.24" stroke-width="1.5"/>`;
+  function renderHairSvg(style, hairColor, shirtColor) {
+    if (style === "bob") {
+      return `
+        <path d="M10 21c0-8 4.5-13 10-13s10 5 10 13v6c-2-1-3-3-3-6H13c0 3-1 5-3 6v-6z" fill="${hairColor}"/>
+        <path d="M12 16c3-3 13-3 16 0-3-1-13-1-16 0z" fill="${hairColor}"/>
+      `;
     }
-    if (motif === "brackets") {
-      return `<path d="M12 12l-5 8 5 8M28 12l5 8-5 8" fill="none" stroke="${accent}" stroke-opacity="0.28" stroke-width="2" stroke-linecap="round"/>`;
+    if (style === "swept") {
+      return `<path d="M11 19c0-6.5 4-11 9.5-11 4.5 0 8.5 3.5 8.5 10-2-2.5-5-3-9-3-4 0-7 1-9 4z" fill="${hairColor}"/>`;
     }
-    if (motif === "nodes") {
-      return `<circle cx="10" cy="11" r="2.2" fill="${accent}" fill-opacity="0.3"/><circle cx="30" cy="11" r="2.2" fill="${accent}" fill-opacity="0.3"/><circle cx="20" cy="31" r="2.2" fill="${accent}" fill-opacity="0.3"/><path d="M10 11L30 11L20 31Z" fill="none" stroke="${accent}" stroke-opacity="0.22" stroke-width="1.4"/>`;
+    if (style === "wavy") {
+      return `
+        <path d="M9 21c0-8 4.5-13 11-13s11 5 11 13c0 5-2 8-3 10l-3-2v-7H15v7l-3 2c-1-2-3-5-3-10z" fill="${hairColor}"/>
+        <circle cx="27" cy="14" r="1.5" fill="#eab308"/>
+      `;
     }
-    if (motif === "waves") {
-      return `<path d="M4 13c5-4 10 4 16 0s11 4 16 0M4 28c5-4 10 4 16 0s11 4 16 0" fill="none" stroke="${accent}" stroke-opacity="0.26" stroke-width="1.8"/>`;
+    if (style === "curly") {
+      return `
+        <circle cx="13" cy="14" r="4" fill="${hairColor}"/>
+        <circle cx="18" cy="11.5" r="4.2" fill="${hairColor}"/>
+        <circle cx="24" cy="12" r="4" fill="${hairColor}"/>
+        <circle cx="27.5" cy="15.5" r="3.6" fill="${hairColor}"/>
+      `;
     }
-    if (motif === "diamond") {
-      return `<polygon points="20,4 36,20 20,36 4,20" fill="none" stroke="${accent}" stroke-opacity="0.28" stroke-width="1.8"/>`;
+    if (style === "bun") {
+      return `
+        <circle cx="20" cy="7.5" r="4.2" fill="${hairColor}"/>
+        <path d="M11 19c0-6.5 4-10.5 9-10.5s9 4 9 10.5c-2.5-2.2-5.5-3-9-3s-6.5.8-9 3z" fill="${hairColor}"/>
+        <path d="M12 14.5c4.5-2 11.5-2 16 0" fill="none" stroke="${shirtColor}" stroke-width="2" stroke-linecap="round"/>
+      `;
     }
-    if (motif === "arcs") {
-      return `<circle cx="20" cy="20" r="14" fill="none" stroke="${accent}" stroke-opacity="0.26" stroke-width="1.8" stroke-dasharray="6 4"/>`;
+    if (style === "beanie") {
+      return `
+        <path d="M11 16c1-6 4.5-9 9-9s8 3 9 9H11z" fill="${shirtColor}"/>
+        <rect x="10" y="14.5" width="20" height="3.2" rx="1.6" fill="#ffffff" fill-opacity="0.35"/>
+      `;
     }
-    if (motif === "lines") {
-      return `<path d="M6 10l28 20M6 30L34 10" stroke="${accent}" stroke-opacity="0.22" stroke-width="1.6"/>`;
+    if (style === "parted") {
+      return `
+        <path d="M10 21c0-7.5 4.2-12.5 10-12.5s10 5 10 12.5v8l-3-1.5V19c-2.5-1.5-4.5-3.2-7-4.2-2.5 1-4.5 2.7-7 4.2v8.5L10 29v-8z" fill="${hairColor}"/>
+      `;
     }
-    return `<polygon points="20,5 33,12.5 33,27.5 20,35 7,27.5 7,12.5" fill="none" stroke="${accent}" stroke-opacity="0.28" stroke-width="1.8"/>`;
+    // headphones
+    return `
+      <path d="M11 19c0-6 4-10 9-10s9 4 9 10c-2.2-2-5.5-2.8-9-2.8s-6.8.8-9 2.8z" fill="${hairColor}"/>
+      <path d="M9.5 21v-2.5c0-6 4.5-10.5 10.5-10.5s10.5 4.5 10.5 10.5V21" fill="none" stroke="#1f2937" stroke-width="2.1"/>
+      <rect x="7.5" y="18.5" width="3.5" height="6.5" rx="1.7" fill="${shirtColor}"/>
+      <rect x="29" y="18.5" width="3.5" height="6.5" rx="1.7" fill="${shirtColor}"/>
+    `;
+  }
+
+  function renderGlassesSvg(glasses) {
+    if (glasses === "round") {
+      return `
+        <circle cx="16.2" cy="21" r="2.9" fill="none" stroke="#1f2937" stroke-width="1.25"/>
+        <circle cx="23.8" cy="21" r="2.9" fill="none" stroke="#1f2937" stroke-width="1.25"/>
+        <line x1="19.1" y1="21" x2="20.9" y2="21" stroke="#1f2937" stroke-width="1.2"/>
+      `;
+    }
+    if (glasses === "rect") {
+      return `
+        <rect x="13.2" y="18.7" width="5.6" height="4.2" rx="1.1" fill="none" stroke="#1f2937" stroke-width="1.25"/>
+        <rect x="21.2" y="18.7" width="5.6" height="4.2" rx="1.1" fill="none" stroke="#1f2937" stroke-width="1.25"/>
+        <line x1="18.8" y1="20.6" x2="21.2" y2="20.6" stroke="#1f2937" stroke-width="1.2"/>
+      `;
+    }
+    if (glasses === "cateye") {
+      return `
+        <path d="M13 19.2l5.8.6-.5 3.2c-1.8.8-4 .4-5.3-1.2z" fill="none" stroke="#1f2937" stroke-width="1.25"/>
+        <path d="M27 19.2l-5.8.6.5 3.2c1.8.8 4 .4 5.3-1.2z" fill="none" stroke="#1f2937" stroke-width="1.25"/>
+        <line x1="18.8" y1="20.3" x2="21.2" y2="20.3" stroke="#1f2937" stroke-width="1.2"/>
+      `;
+    }
+    return "";
   }
 
   function renderMemberAvatar(memberOrId, sizeClass = "member-avatar-sm") {
     const member =
       typeof memberOrId === "string"
-        ? state.members.find((m) => m.id === memberOrId) || { id: memberOrId, name: "Member", avatarInitials: "SS" }
-        : memberOrId || { id: "unknown", name: "Member", avatarInitials: "SS" };
+        ? state.members.find((m) => m.id === memberOrId) || { id: memberOrId, name: "Member" }
+        : memberOrId || { id: "m-maya", name: "Member" };
     const spec = getAvatarSpec(member.id);
-    const initials = member.avatarInitials || (member.name || "SS").slice(0, 2).toUpperCase();
     return `
       <span class="member-avatar ${sizeClass}" aria-hidden="true" title="${escapeHtml(member.name)}">
         <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
           <rect width="40" height="40" rx="20" fill="${escapeHtml(spec.bg)}" />
-          ${avatarMotifSvg(spec.motif, escapeHtml(spec.accent))}
-          <text
-            x="20"
-            y="24.5"
-            text-anchor="middle"
-            font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-            font-size="13.5"
-            font-weight="800"
-            fill="#ffffff"
-            letter-spacing="0.4"
-          >${escapeHtml(initials)}</text>
+          <path d="M7 40c1.5-7 6.5-10.5 13-10.5S31.5 33 33 40z" fill="${escapeHtml(spec.shirt)}" />
+          <rect x="17.2" y="26.5" width="5.6" height="4.5" rx="2.2" fill="${escapeHtml(spec.skin)}" />
+          <circle cx="20" cy="20.5" r="8.2" fill="${escapeHtml(spec.skin)}" />
+          ${renderHairSvg(spec.hairStyle, escapeHtml(spec.hairColor), escapeHtml(spec.shirt))}
+          <circle cx="16.4" cy="21" r="1.15" fill="#1f2937" />
+          <circle cx="23.6" cy="21" r="1.15" fill="#1f2937" />
+          <path d="M17.2 24.4q2.8 2.2 5.6 0" fill="none" stroke="#7c2d12" stroke-width="1.35" stroke-linecap="round" />
+          ${renderGlassesSvg(spec.glasses)}
         </svg>
       </span>
     `;
@@ -1230,7 +1341,7 @@
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") {
           return {
-            collapsed: Boolean(parsed.collapsed),
+            paused: Boolean(parsed.paused),
             dismissed: Boolean(parsed.dismissed),
             mood: String(parsed.mood || DEFAULT_BUDDY_STATE.mood),
             message: String(parsed.message || DEFAULT_BUDDY_STATE.message),
@@ -1256,19 +1367,28 @@
 
   function renderBuddySpriteSvg(mood) {
     const faceMap = {
-      cozy: { eyes: '<circle cx="17" cy="24" r="2.2"/><circle cx="29" cy="24" r="2.2"/>', mouth: '<path d="M20 29q3 2.5 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', leaf: "#1f6e58" },
-      happy: { eyes: '<path d="M14.5 24q2.5-2.5 5 0M26.5 24q2.5-2.5 5 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>', mouth: '<path d="M18.5 28.5q4.5 4.2 9 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>', leaf: "#15803d" },
-      calm: { eyes: '<line x1="14.5" y1="24" x2="19.5" y2="24" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="26.5" y1="24" x2="31.5" y2="24" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', mouth: '<path d="M20 29.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', leaf: "#0f766e" },
-      proud: { eyes: '<circle cx="17" cy="23.5" r="2.2"/><circle cx="29" cy="23.5" r="2.2"/>', mouth: '<path d="M18 28.5q5 4 10 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>', leaf: "#b45309" },
-      alert: { eyes: '<circle cx="17" cy="23.5" r="2.4"/><circle cx="29" cy="23.5" r="2.4"/>', mouth: '<circle cx="23" cy="30" r="2.2" fill="none" stroke="currentColor" stroke-width="2"/>', leaf: "#b42318" },
+      cozy: { eyes: '<circle cx="20" cy="23" r="2"/><circle cx="30" cy="23" r="2"/>', mouth: '<path d="M22.5 27.5q2.5 2 5 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>', leaf: "#1f6e58" },
+      happy: { eyes: '<path d="M18 23q2-2.2 4 0M28 23q2-2.2 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', mouth: '<path d="M21 27.2q4 3.6 8 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', leaf: "#15803d" },
+      calm: { eyes: '<line x1="18" y1="23" x2="22" y2="23" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><line x1="28" y1="23" x2="32" y2="23" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>', mouth: '<path d="M22.5 28h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>', leaf: "#0f766e" },
+      proud: { eyes: '<circle cx="20" cy="22.5" r="2"/><circle cx="30" cy="22.5" r="2"/>', mouth: '<path d="M20.5 27q4.5 3.6 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', leaf: "#b45309" },
+      alert: { eyes: '<circle cx="20" cy="22.5" r="2.2"/><circle cx="30" cy="22.5" r="2.2"/>', mouth: '<circle cx="25" cy="28" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/>', leaf: "#b42318" },
     };
     const f = faceMap[mood] || faceMap.cozy;
     return `
-      <svg viewBox="0 0 46 46" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <path d="M23 13V7" stroke="${f.leaf}" stroke-width="2.4" stroke-linecap="round"/>
-        <path d="M23 8c4-4 9-3 10 1-4 3-7 2-10-1z" fill="${f.leaf}"/>
-        <path d="M23 10c-4-4-8-2-9 1 3 3 6 2 9-1z" fill="${f.leaf}" fill-opacity="0.72"/>
-        <rect x="9" y="14" width="28" height="24" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="2"/>
+      <svg viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M25 13V7" stroke="${f.leaf}" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M25 8c4-4 9-3 10 1-4 3-7 2-10-1z" fill="${f.leaf}"/>
+        <path d="M25 10c-4-4-8-2-9 1 3 3 6 2 9-1z" fill="${f.leaf}" fill-opacity="0.72"/>
+        <rect x="11" y="13.5" width="28" height="22" rx="11" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="2"/>
+        <rect x="15" y="30" width="20" height="4" rx="2" fill="${f.leaf}" fill-opacity="0.22"/>
+        <g class="buddy-leg-a">
+          <line x1="20" y1="35.5" x2="20" y2="43" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round"/>
+          <ellipse cx="21.5" cy="43.5" rx="3" ry="1.8" fill="${f.leaf}"/>
+        </g>
+        <g class="buddy-leg-b">
+          <line x1="30" y1="35.5" x2="30" y2="43" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round"/>
+          <ellipse cx="31.5" cy="43.5" rx="3" ry="1.8" fill="${f.leaf}"/>
+        </g>
         <g fill="var(--ink)" color="var(--ink)">
           ${f.eyes}
           ${f.mouth}
@@ -1281,9 +1401,9 @@
     if (!els.buddyCard) return;
     els.buddyCard.hidden = buddyState.dismissed;
     els.buddyRestoreRow.hidden = !buddyState.dismissed;
-    els.buddyBody.hidden = buddyState.collapsed;
-    els.buddyCollapseBtn.textContent = buddyState.collapsed ? "Expand" : "Minimize";
-    els.buddyCollapseBtn.setAttribute("aria-expanded", String(!buddyState.collapsed));
+    els.buddyCard.classList.toggle("is-paused", Boolean(buddyState.paused));
+    els.buddyPauseBtn.textContent = buddyState.paused ? "Walk" : "Pause Walk";
+    els.buddyPauseBtn.setAttribute("aria-pressed", String(Boolean(buddyState.paused)));
 
     const moodLabel =
       buddyState.mood.charAt(0).toUpperCase() + buddyState.mood.slice(1);
@@ -1362,13 +1482,19 @@
     const active = getActiveMember();
     const current = getAvatarSpec(active.id);
     const currentIdx = AVATAR_STYLE_CYCLE.findIndex(
-      (s) => s.bg === current.bg && s.motif === current.motif
+      (s) => s.bg === current.bg && s.shirt === current.shirt
     );
     const next = AVATAR_STYLE_CYCLE[(currentIdx + 1) % AVATAR_STYLE_CYCLE.length];
-    memberAvatars[active.id] = { ...next };
+    memberAvatars[active.id] = {
+      ...current,
+      bg: next.bg,
+      shirt: next.shirt,
+      glasses: next.glasses,
+      badge: next.badge,
+    };
     saveMemberAvatars(memberAvatars);
     renderAll();
-    showToast(`Updated avatar style for ${active.name}`, "success");
+    showToast(`Updated portrait style for ${active.name}`, "success");
   });
 
   els.memberSwitcher.addEventListener("change", (e) => {
@@ -1794,10 +1920,11 @@
     }
   });
 
-  els.buddyCollapseBtn.addEventListener("click", () => {
-    buddyState.collapsed = !buddyState.collapsed;
+  els.buddyPauseBtn.addEventListener("click", () => {
+    buddyState.paused = !buddyState.paused;
     saveBuddyState();
     renderBuddy();
+    showToast(buddyState.paused ? "Study Buddy paused." : "Study Buddy walking!");
   });
 
   els.buddyDismissBtn.addEventListener("click", () => {
@@ -1809,7 +1936,7 @@
 
   els.buddyRestoreBtn.addEventListener("click", () => {
     buddyState.dismissed = false;
-    buddyState.collapsed = false;
+    buddyState.paused = false;
     saveBuddyState();
     renderBuddy();
     showToast("Study Buddy restored.", "success");
