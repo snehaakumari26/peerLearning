@@ -381,14 +381,18 @@
     const board = Engine.getLeaderboard(state);
     els.leaderboardList.innerHTML = board
       .map((row, idx) => {
-        const ratingStr = row.ratingCount > 0 ? `★ ${row.averageRating.toFixed(1)}` : "New";
+        const ratingStr =
+          row.ratingCount > 0 ? `★ ${row.averageRating.toFixed(1)} (${row.ratingCount})` : "New";
         return `
           <li class="leader-item ${idx < 3 ? "is-top" : ""}">
             <div class="leader-left">
               <span class="leader-rank">#${idx + 1}</span>
+              <span class="avatar-circle" aria-hidden="true">${escapeHtml(row.avatarInitials)}</span>
               <div>
                 <div class="leader-name">${escapeHtml(row.name)}</div>
-                <div class="leader-sub">${row.completedSessions} completed · ${row.earnedCredits} cr earned</div>
+                <div class="leader-sub">${escapeHtml(row.role)} · ${row.offerCount} offer${
+          row.offerCount === 1 ? "" : "s"
+        } · ${row.completedSessions} completed · ${row.earnedCredits} cr earned</div>
               </div>
             </div>
             <div class="leader-score">${ratingStr}</div>
@@ -605,9 +609,9 @@
               `;
             } else {
               actionHtml = `
-                <button type="button" class="btn btn-secondary btn-sm" disabled title="Can only complete after start time">
-                  Available after start time
-                </button>
+                <span class="badge badge-neutral" title="Can only complete after scheduled start time">
+                  Completes after start time
+                </span>
               `;
             }
           } else if (b.status === "Completed") {

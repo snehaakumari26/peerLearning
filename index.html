@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PeerLearning — SkillSwap Time-Credit Exchange</title>
+    <title>PeerLearning · SkillSwap — Peer Skill Exchange &amp; Time-Credit Platform</title>
     <link rel="stylesheet" href="./web/styles.css" />
   </head>
   <body>
@@ -11,11 +11,11 @@
       <header class="topbar">
         <div class="topbar-inner">
           <div class="brand-group">
-            <button type="button" class="brand-mark" data-nav="marketplace" aria-label="SkillSwap PeerLearning Home">
+            <button type="button" class="brand-mark" data-nav="marketplace" aria-label="PeerLearning SkillSwap Home">
               <span class="brand-monogram" aria-hidden="true">SS</span>
               <span class="brand-text">
-                <strong>SkillSwap</strong>
-                <span>PeerLearning</span>
+                <strong>PeerLearning · SkillSwap</strong>
+                <span>Peer Skill Exchange &amp; Time Credits</span>
               </span>
             </button>
             <span class="roll-chip" title="Hackathon Submission Roll Number">Roll No. 2601030086</span>
@@ -34,7 +34,7 @@
 
         <nav class="nav-strip" aria-label="Primary Views">
           <button type="button" class="nav-tab is-active" data-view="marketplace">
-            Marketplace
+            Skill Marketplace
             <span class="nav-pill" id="nav-offers-count">14</span>
           </button>
           <button type="button" class="nav-tab" data-view="sessions">
@@ -49,8 +49,11 @@
             Mentor Desk
             <span class="nav-pill" id="nav-mentor-count">0</span>
           </button>
+          <button type="button" class="nav-tab" data-view="leaderboard">
+            Leaderboard
+          </button>
           <button type="button" class="nav-tab" data-view="simulator">
-            Edge-Case Simulator
+            Simulator
             <span class="nav-pill">6</span>
           </button>
           <button type="button" class="nav-tab" data-view="feedback">
@@ -62,19 +65,19 @@
       <div id="toast-region" class="toast-region" aria-live="polite"></div>
 
       <main class="main-content">
-        <!-- VIEW 1: MARKETPLACE (LANDING) -->
+        <!-- VIEW 1: SKILL MARKETPLACE (SINGLE-WORKSPACE LANDING) -->
         <section id="view-marketplace" class="view-panel is-active" aria-labelledby="landing-heading">
           <section class="hero-card">
             <div class="hero-copy">
               <div class="hero-eyebrow-row">
                 <span class="badge badge-brand">SkillSwap Hackathon Challenge</span>
-                <span class="badge badge-mono">Roll Number: 2601030086</span>
+                <span class="badge badge-mono">Roll No. 2601030086</span>
                 <span class="badge badge-neutral">No Sign-In · Fictional Demo Data</span>
               </div>
-              <h1 id="landing-heading">PeerLearning — Trade Skills with Time Credits</h1>
+              <h1 id="landing-heading">PeerLearning · SkillSwap</h1>
               <p class="hero-sub">
-                Teach what you know, spend 1–5 credits to book 30 or 60-minute peer sessions over the next 7 days,
-                and watch every booking, 2-hour refund, and mentor earning verify against an immutable ledger.
+                Exchange 30 or 60-minute peer mentoring sessions using time credits (1–5 cr). New members start with 10 credits,
+                and every booking, 2-hour cancellation refund, and mentor earning is verified by the ledger.
               </p>
             </div>
             <aside class="hero-member-card" id="hero-member-summary" aria-label="Active member summary"></aside>
@@ -90,64 +93,50 @@
             <div id="recommendations-grid" class="recs-grid"></div>
           </section>
 
-          <div class="marketplace-layout">
-            <section class="marketplace-main" aria-labelledby="market-heading">
-              <div class="section-header">
-                <div>
-                  <h2 id="market-heading">Skill Marketplace</h2>
-                  <p class="section-sub" id="market-results-meta">Showing 14 offers</p>
-                </div>
+          <section class="panel-block" aria-labelledby="market-heading">
+            <div class="section-header">
+              <div>
+                <h2 id="market-heading">Skill Marketplace</h2>
+                <p class="section-sub" id="market-results-meta">Showing 14 offers</p>
               </div>
+            </div>
 
-              <div class="filter-bar" role="search">
-                <div class="filter-field filter-search">
-                  <label for="search-input">Search skill or mentor</label>
-                  <input
-                    id="search-input"
-                    type="search"
-                    class="control-input"
-                    placeholder="e.g. FastAPI, Maya Lin, Rust..."
-                  />
-                </div>
-                <div class="filter-field">
-                  <label for="category-filter">Category</label>
-                  <select id="category-filter" class="control-select"></select>
-                </div>
-                <div class="filter-field">
-                  <label for="level-filter">Level</label>
-                  <select id="level-filter" class="control-select">
-                    <option value="All">All Levels</option>
-                    <option value="Beginner">Beginner</option>
-                    <option value="Intermediate">Intermediate</option>
-                    <option value="Advanced">Advanced</option>
-                  </select>
-                </div>
-                <div class="filter-field">
-                  <label for="sort-select">Sort by</label>
-                  <select id="sort-select" class="control-select">
-                    <option value="rating_desc">Highest Rated</option>
-                    <option value="credit_asc">Credits: Low to High</option>
-                    <option value="credit_desc">Credits: High to Low</option>
-                  </select>
-                </div>
+            <div class="filter-bar" role="search">
+              <div class="filter-field filter-search">
+                <label for="search-input">Search skill or mentor</label>
+                <input
+                  id="search-input"
+                  type="search"
+                  class="control-input"
+                  placeholder="e.g. FastAPI, Maya Lin, Rust..."
+                />
               </div>
-
-              <div id="marketplace-feedback" class="inline-alert" hidden></div>
-              <div id="offers-grid" class="offers-grid"></div>
-            </section>
-
-            <aside class="marketplace-sidebar" aria-labelledby="leaderboard-heading">
-              <div class="panel-card">
-                <div class="section-header compact">
-                  <div>
-                    <h2 id="leaderboard-heading">Top Mentors Leaderboard</h2>
-                    <p class="section-sub">Ranked by rating, completed sessions &amp; credits</p>
-                  </div>
-                </div>
-                <ol id="leaderboard-list" class="leaderboard-list"></ol>
+              <div class="filter-field">
+                <label for="category-filter">Category</label>
+                <select id="category-filter" class="control-select"></select>
               </div>
-            </aside>
-          </div>
+              <div class="filter-field">
+                <label for="level-filter">Level</label>
+                <select id="level-filter" class="control-select">
+                  <option value="All">All Levels</option>
+                  <option value="Beginner">Beginner</option>
+                  <option value="Intermediate">Intermediate</option>
+                  <option value="Advanced">Advanced</option>
+                </select>
+              </div>
+              <div class="filter-field">
+                <label for="sort-select">Sort by</label>
+                <select id="sort-select" class="control-select">
+                  <option value="rating_desc">Highest Rated</option>
+                  <option value="credit_asc">Credits: Low to High</option>
+                  <option value="credit_desc">Credits: High to Low</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="marketplace-feedback" class="inline-alert" hidden></div>
+            <div id="offers-grid" class="offers-grid"></div>
+          </section>
         </section>
 
         <!-- VIEW 2: MY SESSIONS -->
@@ -318,7 +307,21 @@
           </div>
         </section>
 
-        <!-- VIEW 5: EDGE-CASE & REFUND SIMULATOR -->
+        <!-- VIEW 5: TOP MENTORS LEADERBOARD -->
+        <section id="view-leaderboard" class="view-panel" aria-labelledby="leaderboard-heading" hidden>
+          <div class="section-header">
+            <div>
+              <h1 id="leaderboard-heading">Top Mentors Leaderboard</h1>
+              <p class="section-sub">Ranked across all SkillSwap peers by average star rating, completed sessions, and credits earned.</p>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <ol id="leaderboard-list" class="leaderboard-list"></ol>
+          </div>
+        </section>
+
+        <!-- VIEW 6: EDGE-CASE & REFUND SIMULATOR -->
         <section id="view-simulator" class="view-panel" aria-labelledby="sim-heading" hidden>
           <div class="section-header">
             <div>
@@ -335,7 +338,7 @@
           <div id="simulator-grid" class="sim-grid"></div>
         </section>
 
-        <!-- VIEW 6: DEDICATED FEEDBACK VIEW -->
+        <!-- VIEW 7: DEDICATED FEEDBACK VIEW -->
         <section id="view-feedback" class="view-panel" aria-labelledby="feedback-heading" hidden>
           <div class="feedback-layout">
             <div class="panel-card feedback-card">
@@ -356,7 +359,7 @@
               </div>
 
               <div class="meta-strip">
-                <span>Project: <strong>PeerLearning (SkillSwap)</strong></span>
+                <span>Project: <strong>PeerLearning · SkillSwap</strong></span>
                 <span>Roll Number: <strong>2601030086</strong></span>
               </div>
 
