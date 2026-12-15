@@ -59,10 +59,19 @@
                 <option value="custom">Custom</option>
               </select>
             </label>
-            <label class="switcher-label" for="member-switcher">
-              <span>Demo Member</span>
-              <select id="member-switcher" class="control-select" aria-label="Switch demo member"></select>
-            </label>
+            <div class="switcher-member-wrap">
+              <button
+                type="button"
+                id="active-avatar-btn"
+                class="avatar-switcher-btn"
+                title="Click to cycle active member avatar style"
+                aria-label="Customize active member avatar"
+              ></button>
+              <label class="switcher-label" for="member-switcher">
+                <span>Demo Member</span>
+                <select id="member-switcher" class="control-select" aria-label="Switch demo member"></select>
+              </label>
+            </div>
             <button type="button" id="reset-demo-btn" class="btn btn-secondary btn-sm">
               Reset Demo Data
             </button>
@@ -128,9 +137,12 @@
             <!-- Credit Wallet Card -->
             <section class="panel-card" aria-labelledby="wallet-card-heading">
               <div class="card-header-row">
-                <div>
-                  <h3 id="wallet-card-heading">Credit Wallet</h3>
-                  <p class="card-sub" id="wallet-member-label">Active balance</p>
+                <div class="header-with-avatar">
+                  <span id="wallet-avatar-slot"></span>
+                  <div>
+                    <h3 id="wallet-card-heading">Credit Wallet</h3>
+                    <p class="card-sub" id="wallet-member-label">Active balance</p>
+                  </div>
                 </div>
                 <span class="balance-badge" id="wallet-balance-badge">10 Credits</span>
               </div>
@@ -307,9 +319,12 @@
             <!-- Mentor Desk Card -->
             <section class="panel-card card-mentor" aria-labelledby="mentor-card-heading">
               <div class="card-header-row">
-                <div>
-                  <h3 id="mentor-card-heading">Mentor Desk</h3>
-                  <p class="card-sub">Create 30/60 min offers (1–5 cr) &amp; complete started sessions</p>
+                <div class="header-with-avatar">
+                  <span id="mentor-avatar-slot"></span>
+                  <div>
+                    <h3 id="mentor-card-heading">Mentor Desk</h3>
+                    <p class="card-sub">Create 30/60 min offers (1–5 cr) &amp; complete started sessions</p>
+                  </div>
                 </div>
               </div>
 

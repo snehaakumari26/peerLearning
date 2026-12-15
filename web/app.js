@@ -8,6 +8,27 @@
 
   const THEME_STORAGE_KEY = "peerlearning_skillswap_theme_v1";
   const CUSTOM_THEME_STORAGE_KEY = "peerlearning_skillswap_custom_theme_v1";
+  const AVATAR_STORAGE_KEY = "peerlearning_skillswap_avatars_v1";
+  const DEFAULT_MEMBER_AVATARS = {
+    "m-maya": { bg: "#c04324", accent: "#fde4dc", motif: "grid", badge: "◆" },
+    "m-aarav": { bg: "#1d4ed8", accent: "#dbeafe", motif: "brackets", badge: "◈" },
+    "m-elena": { bg: "#6d28d9", accent: "#ede9fe", motif: "nodes", badge: "✦" },
+    "m-mateo": { bg: "#b45309", accent: "#fef3c7", motif: "waves", badge: "◉" },
+    "m-chloe": { bg: "#be185d", accent: "#fce7f3", motif: "diamond", badge: "❖" },
+    "m-devon": { bg: "#0f766e", accent: "#ccfbf1", motif: "arcs", badge: "♪" },
+    "m-priya": { bg: "#3730a3", accent: "#e0e7ff", motif: "lines", badge: "✎" },
+    "m-lucas": { bg: "#15803d", accent: "#dcfce7", motif: "hex", badge: "⬡" },
+  };
+  const AVATAR_STYLE_CYCLE = [
+    { bg: "#c04324", accent: "#fde4dc", motif: "grid", badge: "◆" },
+    { bg: "#1d4ed8", accent: "#dbeafe", motif: "brackets", badge: "◈" },
+    { bg: "#6d28d9", accent: "#ede9fe", motif: "nodes", badge: "✦" },
+    { bg: "#b45309", accent: "#fef3c7", motif: "waves", badge: "◉" },
+    { bg: "#be185d", accent: "#fce7f3", motif: "diamond", badge: "❖" },
+    { bg: "#0f766e", accent: "#ccfbf1", motif: "arcs", badge: "♪" },
+    { bg: "#3730a3", accent: "#e0e7ff", motif: "lines", badge: "✎" },
+    { bg: "#15803d", accent: "#dcfce7", motif: "hex", badge: "⬡" },
+  ];
   const ALLOWED_THEMES = [
     "light",
     "read-night",
@@ -61,6 +82,7 @@
   ];
 
   let state = loadState();
+  let memberAvatars = loadMemberAvatars();
   let activeTheme = loadTheme();
   let customTheme = loadCustomTheme();
   let activeTab = "marketplace";
@@ -79,12 +101,14 @@
     customTextInput: document.getElementById("custom-text-input"),
     customAccentInput: document.getElementById("custom-accent-input"),
     resetThemeBtn: document.getElementById("reset-theme-btn"),
+    activeAvatarBtn: document.getElementById("active-avatar-btn"),
     memberSwitcher: document.getElementById("member-switcher"),
     resetDemoBtn: document.getElementById("reset-demo-btn"),
     navTabs: Array.from(document.querySelectorAll(".nav-tab")),
     navOffersCount: document.getElementById("nav-offers-count"),
     navActiveCount: document.getElementById("nav-active-count"),
     navMentorCount: document.getElementById("nav-mentor-count"),
+    walletAvatarSlot: document.getElementById("wallet-avatar-slot"),
     walletMemberLabel: document.getElementById("wallet-member-label"),
     walletBalanceBadge: document.getElementById("wallet-balance-badge"),
     walletFormulaText: document.getElementById("wallet-formula-text"),
@@ -115,6 +139,7 @@
     toggleScheduleBtn: document.getElementById("toggle-schedule-btn"),
     scheduleDrawer: document.getElementById("schedule-drawer"),
     scheduleDaysList: document.getElementById("schedule-days-list"),
+    mentorAvatarSlot: document.getElementById("mentor-avatar-slot"),
     createOfferForm: document.getElementById("create-offer-form"),
     offerTitle: document.getElementById("offer-title"),
     offerCategory: document.getElementById("offer-category"),
@@ -252,6 +277,105 @@
     if (els.customSurfaceInput) els.customSurfaceInput.value = customTheme.surface;
     if (els.customTextInput) els.customTextInput.value = customTheme.text;
     if (els.customAccentInput) els.customAccentInput.value = customTheme.accent;
+  }
+
+  function cloneDefaultAvatars() {
+    const copy = {};
+    Object.keys(DEFAULT_MEMBER_AVATARS).forEach((id) => {
+      copy[id] = { ...DEFAULT_MEMBER_AVATARS[id] };
+    });
+    return copy;
+  }
+
+  function loadMemberAvatars() {
+    const defaults = cloneDefaultAvatars();
+    try {
+      const raw = window.localStorage.getItem(AVATAR_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          Object.keys(defaults).forEach((id) => {
+            if (parsed[id] && parsed[id].bg && parsed[id].accent && parsed[id].motif) {
+              defaults[id] = {
+                bg: normalizeHex(parsed[id].bg, defaults[id].bg),
+                accent: normalizeHex(parsed[id].accent, defaults[id].accent),
+                motif: String(parsed[id].motif),
+                badge: String(parsed[id].badge || defaults[id].badge),
+              };
+            }
+          });
+          return defaults;
+        }
+      }
+    } catch (_err) {
+      // Ignore storage read errors
+    }
+    saveMemberAvatars(defaults);
+    return defaults;
+  }
+
+  function saveMemberAvatars(map = memberAvatars) {
+    try {
+      window.localStorage.setItem(AVATAR_STORAGE_KEY, JSON.stringify(map));
+    } catch (_err) {
+      // Ignore storage write errors
+    }
+  }
+
+  function getAvatarSpec(memberId) {
+    return memberAvatars[memberId] || DEFAULT_MEMBER_AVATARS[memberId] || AVATAR_STYLE_CYCLE[0];
+  }
+
+  function avatarMotifSvg(motif, accent) {
+    if (motif === "grid") {
+      return `<path d="M6 14h28M6 26h28M14 6v28M26 6v28" stroke="${accent}" stroke-opacity="0.24" stroke-width="1.5"/>`;
+    }
+    if (motif === "brackets") {
+      return `<path d="M12 12l-5 8 5 8M28 12l5 8-5 8" fill="none" stroke="${accent}" stroke-opacity="0.28" stroke-width="2" stroke-linecap="round"/>`;
+    }
+    if (motif === "nodes") {
+      return `<circle cx="10" cy="11" r="2.2" fill="${accent}" fill-opacity="0.3"/><circle cx="30" cy="11" r="2.2" fill="${accent}" fill-opacity="0.3"/><circle cx="20" cy="31" r="2.2" fill="${accent}" fill-opacity="0.3"/><path d="M10 11L30 11L20 31Z" fill="none" stroke="${accent}" stroke-opacity="0.22" stroke-width="1.4"/>`;
+    }
+    if (motif === "waves") {
+      return `<path d="M4 13c5-4 10 4 16 0s11 4 16 0M4 28c5-4 10 4 16 0s11 4 16 0" fill="none" stroke="${accent}" stroke-opacity="0.26" stroke-width="1.8"/>`;
+    }
+    if (motif === "diamond") {
+      return `<polygon points="20,4 36,20 20,36 4,20" fill="none" stroke="${accent}" stroke-opacity="0.28" stroke-width="1.8"/>`;
+    }
+    if (motif === "arcs") {
+      return `<circle cx="20" cy="20" r="14" fill="none" stroke="${accent}" stroke-opacity="0.26" stroke-width="1.8" stroke-dasharray="6 4"/>`;
+    }
+    if (motif === "lines") {
+      return `<path d="M6 10l28 20M6 30L34 10" stroke="${accent}" stroke-opacity="0.22" stroke-width="1.6"/>`;
+    }
+    return `<polygon points="20,5 33,12.5 33,27.5 20,35 7,27.5 7,12.5" fill="none" stroke="${accent}" stroke-opacity="0.28" stroke-width="1.8"/>`;
+  }
+
+  function renderMemberAvatar(memberOrId, sizeClass = "member-avatar-sm") {
+    const member =
+      typeof memberOrId === "string"
+        ? state.members.find((m) => m.id === memberOrId) || { id: memberOrId, name: "Member", avatarInitials: "SS" }
+        : memberOrId || { id: "unknown", name: "Member", avatarInitials: "SS" };
+    const spec = getAvatarSpec(member.id);
+    const initials = member.avatarInitials || (member.name || "SS").slice(0, 2).toUpperCase();
+    return `
+      <span class="member-avatar ${sizeClass}" aria-hidden="true" title="${escapeHtml(member.name)}">
+        <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+          <rect width="40" height="40" rx="20" fill="${escapeHtml(spec.bg)}" />
+          ${avatarMotifSvg(spec.motif, escapeHtml(spec.accent))}
+          <text
+            x="20"
+            y="24.5"
+            text-anchor="middle"
+            font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
+            font-size="13.5"
+            font-weight="800"
+            fill="#ffffff"
+            letter-spacing="0.4"
+          >${escapeHtml(initials)}</text>
+        </svg>
+      </span>
+    `;
   }
 
   function loadTheme() {
@@ -423,12 +547,17 @@
     const activeBookings = Engine.activeBookingsForLearner(state, active.id);
     const mentorBookings = state.bookings.filter((b) => b.mentorId === active.id);
 
+    if (els.activeAvatarBtn) {
+      els.activeAvatarBtn.innerHTML = renderMemberAvatar(active, "member-avatar-md");
+    }
+
     els.memberSwitcher.innerHTML = state.members
       .map((m) => {
         const bal = Engine.computeWalletBalance(m.ledger);
+        const badge = getAvatarSpec(m.id).badge || "●";
         return `<option value="${escapeHtml(m.id)}" ${
           m.id === active.id ? "selected" : ""
-        }>${escapeHtml(m.name)} (${bal} cr)</option>`;
+        }>${escapeHtml(badge)} ${escapeHtml(m.name)} (${bal} cr)</option>`;
       })
       .join("");
 
@@ -451,6 +580,9 @@
       .filter((e) => e.type === "earning")
       .reduce((acc, e) => acc + e.amount, 0);
 
+    if (els.walletAvatarSlot) {
+      els.walletAvatarSlot.innerHTML = renderMemberAvatar(active, "member-avatar-md");
+    }
     els.walletMemberLabel.textContent = `${active.name} · ${active.role}`;
     els.walletBalanceBadge.textContent = `${balance} Credits`;
     const formulaText = `${Engine.INITIAL_CREDITS} start + (${
@@ -529,14 +661,21 @@
 
   function renderLeaderboard() {
     const board = Engine.getLeaderboard(state);
+    const memberById = Object.fromEntries(state.members.map((m) => [m.id, m]));
     els.leaderboardList.innerHTML = board
       .map((row, idx) => {
+        const memberObj = memberById[row.memberId] || {
+          id: row.memberId,
+          name: row.name,
+          avatarInitials: row.avatarInitials,
+        };
         const ratingStr =
           row.ratingCount > 0 ? `★ ${row.averageRating.toFixed(1)} (${row.ratingCount})` : "New";
         return `
           <li class="leader-item ${idx < 3 ? "is-top" : ""}">
             <div class="leader-left">
               <span class="leader-rank">#${idx + 1}</span>
+              ${renderMemberAvatar(memberObj, "member-avatar-sm")}
               <div>
                 <div class="leader-name">${escapeHtml(row.name)}</div>
                 <div class="leader-sub">${row.completedSessions} completed · ${row.earnedCredits} cr earned</div>
@@ -568,9 +707,12 @@
             <div>
               <span class="badge badge-neutral">${escapeHtml(offer.category)}</span>
               <h3>${escapeHtml(offer.title)}</h3>
-              <div class="rec-meta">${escapeHtml(mentor ? mentor.name : offer.mentorId)} · ${
+              <div class="rec-meta inline-person-row">
+                ${renderMemberAvatar(mentor || offer.mentorId, "member-avatar-xs")}
+                <span>${escapeHtml(mentor ? mentor.name : offer.mentorId)} · ${
           offer.durationMinutes
-        } min · ${offer.creditCost} cr</div>
+        } min · ${offer.creditCost} cr</span>
+              </div>
             </div>
             <button
               type="button"
@@ -676,7 +818,10 @@
             <div class="offer-title-row">
               <div>
                 <h3 class="offer-title">${escapeHtml(offer.title)}</h3>
-                <div class="offer-mentor">Mentor: ${escapeHtml(mentor ? mentor.name : offer.mentorId)}</div>
+                <div class="offer-mentor inline-person-row">
+                  ${renderMemberAvatar(mentor || offer.mentorId, "member-avatar-xs")}
+                  <span>Mentor: ${escapeHtml(mentor ? mentor.name : offer.mentorId)}</span>
+                </div>
               </div>
             </div>
 
@@ -750,7 +895,10 @@
                   const other = memberById[otherId];
                   return `
                     <div class="schedule-slot-row">
-                      <span><strong>${escapeHtml(`${s}–${e}`)}</strong> · ${escapeHtml(b.skillTitle)}</span>
+                      <span class="inline-person-row">
+                        ${renderMemberAvatar(other || otherId, "member-avatar-xs")}
+                        <span><strong>${escapeHtml(`${s}–${e}`)}</strong> · ${escapeHtml(b.skillTitle)}</span>
+                      </span>
                       <span class="badge ${b.status === "Booked" ? "badge-brand" : "badge-emerald"}">${escapeHtml(
                         role
                       )} · ${escapeHtml(other ? other.name : otherId)}</span>
@@ -849,10 +997,11 @@
                   <span class="badge badge-neutral">${b.creditCost} cr</span>
                 </div>
                 <h4 class="session-title">${escapeHtml(b.skillTitle)}</h4>
-                <div class="session-meta">
-                  ${escapeHtml(mentor ? mentor.name : b.mentorId)} · ${escapeHtml(
+                <div class="session-meta inline-person-row">
+                  ${renderMemberAvatar(mentor || b.mentorId, "member-avatar-xs")}
+                  <span>${escapeHtml(mentor ? mentor.name : b.mentorId)} · ${escapeHtml(
                     formatTimeRange(b.startAt, b.durationMinutes)
-                  )}
+                  )}</span>
                 </div>
               </div>
               <div class="session-actions">${actionsHtml}</div>
@@ -887,6 +1036,10 @@
     const active = getActiveMember();
     const now = new Date();
     const memberById = Object.fromEntries(state.members.map((m) => [m.id, m]));
+
+    if (els.mentorAvatarSlot) {
+      els.mentorAvatarSlot.innerHTML = renderMemberAvatar(active, "member-avatar-md");
+    }
 
     const mentorBookings = state.bookings
       .filter((b) => b.mentorId === active.id)
@@ -934,9 +1087,12 @@
                   }">${escapeHtml(b.status)}</span>
                 </div>
                 <strong style="font-size:13.5px;">${escapeHtml(b.skillTitle)}</strong>
-                <div class="rec-meta">${escapeHtml(
-                  learner ? learner.name : b.learnerId
-                )} · ${escapeHtml(formatTimeRange(b.startAt, b.durationMinutes))}</div>
+                <div class="rec-meta inline-person-row">
+                  ${renderMemberAvatar(learner || b.learnerId, "member-avatar-xs")}
+                  <span>${escapeHtml(
+                    learner ? learner.name : b.learnerId
+                  )} · ${escapeHtml(formatTimeRange(b.startAt, b.durationMinutes))}</span>
+                </div>
               </div>
               <div>${actionHtml}</div>
             </div>
@@ -954,11 +1110,14 @@
           const metrics = Engine.computeOfferMetrics(offer, now);
           return `
             <div class="mentor-row-card">
-              <div>
-                <strong style="font-size:13.5px;">${escapeHtml(offer.title)}</strong>
-                <div class="rec-meta">${escapeHtml(offer.level)} · ${offer.durationMinutes} min · ${
-            offer.creditCost
-          } cr · ★ ${metrics.averageRating > 0 ? metrics.averageRating.toFixed(1) : "New"}</div>
+              <div class="header-with-avatar">
+                ${renderMemberAvatar(active, "member-avatar-sm")}
+                <div>
+                  <strong style="font-size:13.5px;">${escapeHtml(offer.title)}</strong>
+                  <div class="rec-meta">${escapeHtml(offer.level)} · ${offer.durationMinutes} min · ${
+              offer.creditCost
+            } cr · ★ ${metrics.averageRating > 0 ? metrics.averageRating.toFixed(1) : "New"}</div>
+                </div>
               </div>
               <span class="badge ${metrics.fullyBooked ? "badge-danger" : "badge-emerald"}">${
             metrics.fullyBooked ? "Fully Booked" : `${metrics.openSlotCount} open`
@@ -1013,6 +1172,19 @@
     showToast("Theme reset to Light default.", "success");
   });
 
+  els.activeAvatarBtn.addEventListener("click", () => {
+    const active = getActiveMember();
+    const current = getAvatarSpec(active.id);
+    const currentIdx = AVATAR_STYLE_CYCLE.findIndex(
+      (s) => s.bg === current.bg && s.motif === current.motif
+    );
+    const next = AVATAR_STYLE_CYCLE[(currentIdx + 1) % AVATAR_STYLE_CYCLE.length];
+    memberAvatars[active.id] = { ...next };
+    saveMemberAvatars(memberAvatars);
+    renderAll();
+    showToast(`Updated avatar style for ${active.name}`, "success");
+  });
+
   els.memberSwitcher.addEventListener("change", (e) => {
     state.activeMemberId = e.target.value;
     setInlineAlert(els.marketFeedback, "");
@@ -1026,6 +1198,8 @@
 
   els.resetDemoBtn.addEventListener("click", () => {
     state = Engine.buildDemoState(new Date());
+    memberAvatars = cloneDefaultAvatars();
+    saveMemberAvatars(memberAvatars);
     draftSlots = [];
     selectedCategory = "All";
     selectedLevel = "All";
