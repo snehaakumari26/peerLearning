@@ -9,6 +9,20 @@
   const THEME_STORAGE_KEY = "peerlearning_skillswap_theme_v1";
   const CUSTOM_THEME_STORAGE_KEY = "peerlearning_skillswap_custom_theme_v1";
   const AVATAR_STORAGE_KEY = "peerlearning_skillswap_avatars_v1";
+  const BUDDY_STORAGE_KEY = "peerlearning_skillswap_buddy_v1";
+  const DEFAULT_BUDDY_STATE = {
+    collapsed: false,
+    dismissed: false,
+    mood: "cozy",
+    message: "Fresh SkillSwap workspace ready! Book a 30/60m session or test an edge case.",
+    tipIndex: 0,
+  };
+  const BUDDY_TIPS = [
+    "Cancel >= 2h before start for a 100% refund; < 2h gives a 50% floor refund.",
+    "Active learners can hold up to 3 Booked sessions without overlapping slots.",
+    "Mentor Desk lets you mark Booked sessions Completed only after start time.",
+    "Every member balance always equals 10 starting credits + sum of ledger entries.",
+  ];
   const DEFAULT_MEMBER_AVATARS = {
     "m-maya": { bg: "#c04324", accent: "#fde4dc", motif: "grid", badge: "◆" },
     "m-aarav": { bg: "#1d4ed8", accent: "#dbeafe", motif: "brackets", badge: "◈" },
@@ -50,10 +64,10 @@
     custom: "Custom",
   };
   const DEFAULT_CUSTOM_THEME = {
-    bg: "#f5f4ef",
-    surface: "#ffffff",
-    text: "#17171b",
-    accent: "#c04324",
+    bg: "#f7f3ea",
+    surface: "#fffdf8",
+    text: "#1f1d1a",
+    accent: "#1f6e58",
   };
   const CUSTOM_VAR_KEYS = [
     "--bg",
@@ -83,6 +97,7 @@
 
   let state = loadState();
   let memberAvatars = loadMemberAvatars();
+  let buddyState = loadBuddyState();
   let activeTheme = loadTheme();
   let customTheme = loadCustomTheme();
   let activeTab = "marketplace";
@@ -109,6 +124,16 @@
     navActiveCount: document.getElementById("nav-active-count"),
     navMentorCount: document.getElementById("nav-mentor-count"),
     walletAvatarSlot: document.getElementById("wallet-avatar-slot"),
+    buddyCard: document.getElementById("buddy-card"),
+    buddyMoodBadge: document.getElementById("buddy-mood-badge"),
+    buddyCollapseBtn: document.getElementById("buddy-collapse-btn"),
+    buddyDismissBtn: document.getElementById("buddy-dismiss-btn"),
+    buddyBody: document.getElementById("buddy-body"),
+    buddySpriteBtn: document.getElementById("buddy-sprite-btn"),
+    buddyStatusText: document.getElementById("buddy-status-text"),
+    buddySubMeta: document.getElementById("buddy-sub-meta"),
+    buddyRestoreRow: document.getElementById("buddy-restore-row"),
+    buddyRestoreBtn: document.getElementById("buddy-restore-btn"),
     walletMemberLabel: document.getElementById("wallet-member-label"),
     walletBalanceBadge: document.getElementById("wallet-balance-badge"),
     walletFormulaText: document.getElementById("wallet-formula-text"),
@@ -1137,8 +1162,100 @@
     }
   }
 
+  function loadBuddyState() {
+    try {
+      const raw = window.localStorage.getItem(BUDDY_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          return {
+            collapsed: Boolean(parsed.collapsed),
+            dismissed: Boolean(parsed.dismissed),
+            mood: String(parsed.mood || DEFAULT_BUDDY_STATE.mood),
+            message: String(parsed.message || DEFAULT_BUDDY_STATE.message),
+            tipIndex: Number.isInteger(parsed.tipIndex) ? parsed.tipIndex : 0,
+          };
+        }
+      }
+    } catch (_err) {
+      // Ignore storage access errors
+    }
+    const fresh = { ...DEFAULT_BUDDY_STATE };
+    saveBuddyState(fresh);
+    return fresh;
+  }
+
+  function saveBuddyState(next = buddyState) {
+    try {
+      window.localStorage.setItem(BUDDY_STORAGE_KEY, JSON.stringify(next));
+    } catch (_err) {
+      // Ignore storage write errors
+    }
+  }
+
+  function renderBuddySpriteSvg(mood) {
+    const faceMap = {
+      cozy: { eyes: '<circle cx="17" cy="24" r="2.2"/><circle cx="29" cy="24" r="2.2"/>', mouth: '<path d="M20 29q3 2.5 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', leaf: "#1f6e58" },
+      happy: { eyes: '<path d="M14.5 24q2.5-2.5 5 0M26.5 24q2.5-2.5 5 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>', mouth: '<path d="M18.5 28.5q4.5 4.2 9 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>', leaf: "#15803d" },
+      calm: { eyes: '<line x1="14.5" y1="24" x2="19.5" y2="24" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="26.5" y1="24" x2="31.5" y2="24" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', mouth: '<path d="M20 29.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', leaf: "#0f766e" },
+      proud: { eyes: '<circle cx="17" cy="23.5" r="2.2"/><circle cx="29" cy="23.5" r="2.2"/>', mouth: '<path d="M18 28.5q5 4 10 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>', leaf: "#b45309" },
+      alert: { eyes: '<circle cx="17" cy="23.5" r="2.4"/><circle cx="29" cy="23.5" r="2.4"/>', mouth: '<circle cx="23" cy="30" r="2.2" fill="none" stroke="currentColor" stroke-width="2"/>', leaf: "#b42318" },
+    };
+    const f = faceMap[mood] || faceMap.cozy;
+    return `
+      <svg viewBox="0 0 46 46" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M23 13V7" stroke="${f.leaf}" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M23 8c4-4 9-3 10 1-4 3-7 2-10-1z" fill="${f.leaf}"/>
+        <path d="M23 10c-4-4-8-2-9 1 3 3 6 2 9-1z" fill="${f.leaf}" fill-opacity="0.72"/>
+        <rect x="9" y="14" width="28" height="24" rx="12" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="2"/>
+        <g fill="var(--ink)" color="var(--ink)">
+          ${f.eyes}
+          ${f.mouth}
+        </g>
+      </svg>
+    `;
+  }
+
+  function renderBuddy() {
+    if (!els.buddyCard) return;
+    els.buddyCard.hidden = buddyState.dismissed;
+    els.buddyRestoreRow.hidden = !buddyState.dismissed;
+    els.buddyBody.hidden = buddyState.collapsed;
+    els.buddyCollapseBtn.textContent = buddyState.collapsed ? "Expand" : "Minimize";
+    els.buddyCollapseBtn.setAttribute("aria-expanded", String(!buddyState.collapsed));
+
+    const moodLabel =
+      buddyState.mood.charAt(0).toUpperCase() + buddyState.mood.slice(1);
+    const badgeClass =
+      buddyState.mood === "happy" || buddyState.mood === "calm"
+        ? "badge-emerald"
+        : buddyState.mood === "proud"
+          ? "badge-amber"
+          : buddyState.mood === "alert"
+            ? "badge-danger"
+            : "badge-brand";
+    els.buddyMoodBadge.className = `badge ${badgeClass}`;
+    els.buddyMoodBadge.textContent = moodLabel;
+
+    els.buddySpriteBtn.innerHTML = renderBuddySpriteSvg(buddyState.mood);
+    els.buddyStatusText.textContent = buddyState.message;
+
+    const active = getActiveMember();
+    const activeCount = Engine.activeBookingsForLearner(state, active.id).length;
+    const balance = Engine.computeWalletBalance(active.ledger);
+    els.buddySubMeta.textContent = `${active.name}: ${balance} cr · ${activeCount}/${Engine.MAX_ACTIVE_BOOKINGS} booked · Tap Sprout for tip`;
+  }
+
+  function setBuddyReaction(mood, message) {
+    buddyState.mood = mood;
+    buddyState.message = message;
+    saveBuddyState();
+    renderBuddy();
+  }
+
   function renderAll() {
     renderHeaderAndNav();
+    renderBuddy();
     renderWallet();
     renderLeaderboard();
     renderRecommendations();
@@ -1209,13 +1326,20 @@
     setInlineAlert(els.feedbackStatus, "");
     saveState();
     renderAll();
-    showToast(`Switched active member to ${getActiveMember().name}`);
+    const switched = getActiveMember();
+    setBuddyReaction(
+      "cozy",
+      `Switched to ${switched.name} (${Engine.computeWalletBalance(switched.ledger)} cr). Ready for a new exchange!`
+    );
+    showToast(`Switched active member to ${switched.name}`);
   });
 
   els.resetDemoBtn.addEventListener("click", () => {
     state = Engine.buildDemoState(new Date());
     memberAvatars = cloneDefaultAvatars();
     saveMemberAvatars(memberAvatars);
+    buddyState = { ...DEFAULT_BUDDY_STATE };
+    saveBuddyState(buddyState);
     draftSlots = [];
     selectedCategory = "All";
     selectedLevel = "All";
@@ -1331,9 +1455,16 @@
           "success"
         );
         showToast(`Cancelled ${booking.id} (+${refundAmount} cr)`, "success");
+        setBuddyReaction(
+          policyTier === "full" ? "calm" : "alert",
+          policyTier === "full"
+            ? `Cancelled ${booking.id} >= 2h early — 100% refund (+${refundAmount} cr) & slot reopened!`
+            : `Cancelled ${booking.id} < 2h before start — 50% floor refund (+${refundAmount} cr) applied.`
+        );
         renderAll();
       } catch (err) {
         setInlineAlert(els.sessionsFeedback, err.message, "error");
+        setBuddyReaction("alert", err.message);
         showToast(err.message, "error");
       }
       return;
@@ -1356,9 +1487,14 @@
           "success"
         );
         showToast(`Rating saved (${stars}/5 ★)`, "success");
+        setBuddyReaction(
+          "happy",
+          `Rated ${bookingId} ${stars}/5 ★! Mentor rating is now ${metrics.averageRating.toFixed(2)}.`
+        );
         renderAll();
       } catch (err) {
         setInlineAlert(els.sessionsFeedback, err.message, "error");
+        setBuddyReaction("alert", err.message);
         showToast(err.message, "error");
       }
       return;
@@ -1377,9 +1513,14 @@
           "success"
         );
         showToast(`Session ${booking.id} completed (+${booking.creditCost} cr)`, "success");
+        setBuddyReaction(
+          "proud",
+          `Nice mentoring! ${booking.id} completed and +${booking.creditCost} cr earned.`
+        );
         renderAll();
       } catch (err) {
         setInlineAlert(els.mentorBookingsFeedback, err.message, "error");
+        setBuddyReaction("alert", err.message);
         showToast(err.message, "error");
       }
       return;
@@ -1424,9 +1565,14 @@
         "success"
       );
       showToast(`Booked ${booking.id} (-${booking.creditCost} cr)`, "success");
+      setBuddyReaction(
+        "happy",
+        `Booked ${booking.id} (${booking.skillTitle})! -${booking.creditCost} cr logged in ledger.`
+      );
       renderAll();
     } catch (err) {
       setInlineAlert(els.marketFeedback, err.message, "error");
+      setBuddyReaction("alert", `Booking blocked: ${err.message}`);
       showToast(err.message, "error");
     }
   }
@@ -1563,11 +1709,43 @@
         "success"
       );
       showToast(`Published offer ${offer.id}`, "success");
+      setBuddyReaction(
+        "proud",
+        `Published "${offer.title}" with ${offer.slots.length} open slot(s)!`
+      );
       renderAll();
     } catch (err) {
       setInlineAlert(els.createOfferFeedback, err.message, "error");
+      setBuddyReaction("alert", err.message);
       showToast(err.message, "error");
     }
+  });
+
+  els.buddyCollapseBtn.addEventListener("click", () => {
+    buddyState.collapsed = !buddyState.collapsed;
+    saveBuddyState();
+    renderBuddy();
+  });
+
+  els.buddyDismissBtn.addEventListener("click", () => {
+    buddyState.dismissed = true;
+    saveBuddyState();
+    renderBuddy();
+    showToast("Study Buddy hidden. You can restore it anytime.");
+  });
+
+  els.buddyRestoreBtn.addEventListener("click", () => {
+    buddyState.dismissed = false;
+    buddyState.collapsed = false;
+    saveBuddyState();
+    renderBuddy();
+    showToast("Study Buddy restored.", "success");
+  });
+
+  els.buddySpriteBtn.addEventListener("click", () => {
+    const tip = BUDDY_TIPS[buddyState.tipIndex % BUDDY_TIPS.length];
+    buddyState.tipIndex = (buddyState.tipIndex + 1) % BUDDY_TIPS.length;
+    setBuddyReaction("cozy", tip);
   });
 
   els.copyEmailBtn.addEventListener("click", async () => {

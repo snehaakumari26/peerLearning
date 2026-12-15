@@ -82,19 +82,19 @@
           <div class="custom-color-group">
             <label class="color-picker-label" for="custom-bg-input">
               <span>Background</span>
-              <input id="custom-bg-input" type="color" class="color-input" value="#f5f4ef" />
+              <input id="custom-bg-input" type="color" class="color-input" value="#f7f3ea" />
             </label>
             <label class="color-picker-label" for="custom-surface-input">
               <span>Surface</span>
-              <input id="custom-surface-input" type="color" class="color-input" value="#ffffff" />
+              <input id="custom-surface-input" type="color" class="color-input" value="#fffdf8" />
             </label>
             <label class="color-picker-label" for="custom-text-input">
               <span>Text</span>
-              <input id="custom-text-input" type="color" class="color-input" value="#17171b" />
+              <input id="custom-text-input" type="color" class="color-input" value="#1f1d1a" />
             </label>
             <label class="color-picker-label" for="custom-accent-input">
               <span>Accent</span>
-              <input id="custom-accent-input" type="color" class="color-input" value="#c04324" />
+              <input id="custom-accent-input" type="color" class="color-input" value="#1f6e58" />
             </label>
           </div>
           <button type="button" id="reset-theme-btn" class="btn btn-secondary btn-sm">
@@ -132,6 +132,51 @@
           <aside class="col-left" aria-label="Wallet and Edge-Case Simulator">
             <div class="col-heading-bar">
               <h2 class="col-eyebrow">Wallet &amp; Edge-Case Simulator</h2>
+            </div>
+
+            <!-- Companion Pet ("Notisprite"-Style Study Buddy) -->
+            <section id="buddy-card" class="panel-card buddy-card" aria-labelledby="buddy-heading">
+              <div class="buddy-header">
+                <div class="buddy-title-wrap">
+                  <h3 id="buddy-heading">Study Buddy · Sprout</h3>
+                  <span id="buddy-mood-badge" class="badge badge-brand">Cozy</span>
+                </div>
+                <div class="buddy-controls">
+                  <button
+                    type="button"
+                    id="buddy-collapse-btn"
+                    class="chip-btn"
+                    aria-expanded="true"
+                  >
+                    Minimize
+                  </button>
+                  <button type="button" id="buddy-dismiss-btn" class="chip-btn">
+                    Hide
+                  </button>
+                </div>
+              </div>
+              <div id="buddy-body" class="buddy-body">
+                <button
+                  type="button"
+                  id="buddy-sprite-btn"
+                  class="buddy-sprite-btn"
+                  title="Click Sprout for a SkillSwap study tip"
+                  aria-label="Study Buddy Sprout — click for a study tip"
+                ></button>
+                <div class="buddy-speech">
+                  <p id="buddy-status-text" class="buddy-status-text">
+                    Fresh SkillSwap workspace ready! Book a 30/60m session or test an edge case.
+                  </p>
+                  <div id="buddy-sub-meta" class="buddy-sub-meta">Tap Sprout for a tip</div>
+                </div>
+              </div>
+            </section>
+
+            <div id="buddy-restore-row" class="buddy-restore-row" hidden>
+              <span class="rec-meta">Study Buddy hidden</span>
+              <button type="button" id="buddy-restore-btn" class="chip-btn">
+                Show Study Buddy
+              </button>
             </div>
 
             <!-- Credit Wallet Card -->
