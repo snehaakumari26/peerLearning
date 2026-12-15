@@ -11,45 +11,52 @@
 
   let state = loadState();
   let activeTheme = loadTheme();
-  let activeView = "marketplace";
+  let activeTab = "marketplace";
+  let selectedCategory = "All";
+  let selectedLevel = "All";
   let sessionStatusFilter = "All";
-  let scheduleRoleFilter = "All";
+  let scheduleOpen = false;
   let draftSlots = [];
-  let simResults = {};
 
   const els = {
+    workspaceRoot: document.getElementById("workspace-root"),
     themeSwitcher: document.getElementById("theme-switcher"),
     memberSwitcher: document.getElementById("member-switcher"),
     resetDemoBtn: document.getElementById("reset-demo-btn"),
     navTabs: Array.from(document.querySelectorAll(".nav-tab")),
-    brandMark: document.querySelector(".brand-mark"),
-    viewPanels: Array.from(document.querySelectorAll(".view-panel")),
     navOffersCount: document.getElementById("nav-offers-count"),
     navActiveCount: document.getElementById("nav-active-count"),
-    navScheduleCount: document.getElementById("nav-schedule-count"),
-    navBalancePill: document.getElementById("nav-balance-pill"),
     navMentorCount: document.getElementById("nav-mentor-count"),
-    heroMemberSummary: document.getElementById("hero-member-summary"),
+    walletMemberLabel: document.getElementById("wallet-member-label"),
+    walletBalanceBadge: document.getElementById("wallet-balance-badge"),
+    walletFormulaText: document.getElementById("wallet-formula-text"),
+    walletMiniBreakdown: document.getElementById("wallet-mini-breakdown"),
+    walletRecentList: document.getElementById("wallet-recent-list"),
+    exportCsvBtn: document.getElementById("export-csv-btn"),
+    openHistoryBtn: document.getElementById("open-history-btn"),
+    historyModal: document.getElementById("history-modal"),
+    closeHistoryBtn: document.getElementById("close-history-btn"),
+    modalExportCsvBtn: document.getElementById("modal-export-csv-btn"),
+    modalWalletFormula: document.getElementById("modal-wallet-formula"),
+    ledgerTbody: document.getElementById("ledger-tbody"),
+    simOutputBox: document.getElementById("sim-output-box"),
+    leaderboardList: document.getElementById("leaderboard-list"),
     recsGrid: document.getElementById("recommendations-grid"),
     recsSubtitle: document.getElementById("recs-subtitle"),
     searchInput: document.getElementById("search-input"),
-    categoryFilter: document.getElementById("category-filter"),
-    levelFilter: document.getElementById("level-filter"),
     sortSelect: document.getElementById("sort-select"),
+    categoryPills: document.getElementById("category-pills"),
+    levelPills: Array.from(document.querySelectorAll("[data-level-pill]")),
     marketResultsMeta: document.getElementById("market-results-meta"),
     marketFeedback: document.getElementById("marketplace-feedback"),
     offersGrid: document.getElementById("offers-grid"),
-    leaderboardList: document.getElementById("leaderboard-list"),
-    sessionsList: document.getElementById("sessions-list"),
+    sessionsLimitMeta: document.getElementById("sessions-limit-meta"),
     sessionsFeedback: document.getElementById("sessions-feedback"),
+    sessionsList: document.getElementById("sessions-list"),
     sessionFilterBtns: Array.from(document.querySelectorAll("[data-session-filter]")),
-    scheduleSummaryGrid: document.getElementById("schedule-summary-grid"),
+    toggleScheduleBtn: document.getElementById("toggle-schedule-btn"),
+    scheduleDrawer: document.getElementById("schedule-drawer"),
     scheduleDaysList: document.getElementById("schedule-days-list"),
-    scheduleFilterBtns: Array.from(document.querySelectorAll("[data-schedule-filter]")),
-    walletSummaryGrid: document.getElementById("wallet-summary-grid"),
-    walletFormulaText: document.getElementById("wallet-formula-text"),
-    ledgerTbody: document.getElementById("ledger-tbody"),
-    exportCsvBtn: document.getElementById("export-csv-btn"),
     createOfferForm: document.getElementById("create-offer-form"),
     offerTitle: document.getElementById("offer-title"),
     offerCategory: document.getElementById("offer-category"),
@@ -65,8 +72,6 @@
     mentorBookingsFeedback: document.getElementById("mentor-bookings-feedback"),
     mentorBookingsList: document.getElementById("mentor-bookings-list"),
     mentorOffersList: document.getElementById("mentor-offers-list"),
-    simulatorGrid: document.getElementById("simulator-grid"),
-    runAllSimsBtn: document.getElementById("run-all-sims-btn"),
     copyEmailBtn: document.getElementById("copy-email-btn"),
     feedbackForm: document.getElementById("feedback-form"),
     fbTopic: document.getElementById("fb-topic"),
@@ -129,7 +134,7 @@
     try {
       window.localStorage.setItem(Engine.STORAGE_KEY, JSON.stringify(nextState));
     } catch (_err) {
-      // Ignore storage quota errors in restricted browsing modes
+      // Ignore storage errors
     }
   }
 
@@ -143,8 +148,7 @@
   }
 
   function formatLocalDateTime(iso) {
-    const dt = new Date(iso);
-    return dt.toLocaleString(undefined, {
+    return new Date(iso).toLocaleString(undefined, {
       weekday: "short",
       month: "short",
       day: "numeric",
@@ -175,12 +179,12 @@
 
   function showToast(message, variant = "info") {
     const toast = document.createElement("div");
-    toast.className = `toast ${variant === "error" ? "is-error" : variant === "success" ? "is-success" : ""}`;
+    toast.className = `toast ${
+      variant === "error" ? "is-error" : variant === "success" ? "is-success" : ""
+    }`;
     toast.textContent = message;
     els.toastRegion.appendChild(toast);
-    window.setTimeout(() => {
-      toast.remove();
-    }, 4200);
+    window.setTimeout(() => toast.remove(), 4000);
   }
 
   function setInlineAlert(el, message, variant = "error") {
@@ -203,12 +207,23 @@
     return state.members[0];
   }
 
-  function populateStaticSelects() {
-    els.categoryFilter.innerHTML =
-      `<option value="All">All Categories</option>` +
-      Engine.ALLOWED_CATEGORIES.map(
-        (cat) => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`
-      ).join("");
+  function switchTab(tabName) {
+    activeTab = tabName;
+    els.workspaceRoot.setAttribute("data-active-tab", tabName);
+    els.navTabs.forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.tab === tabName);
+    });
+  }
+
+  function populateStaticControls() {
+    els.categoryPills.innerHTML = ["All", ...Engine.ALLOWED_CATEGORIES]
+      .map(
+        (cat) =>
+          `<button type="button" class="filter-pill ${
+            cat === selectedCategory ? "is-active" : ""
+          }" data-category-pill="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`
+      )
+      .join("");
 
     els.offerCategory.innerHTML = Engine.ALLOWED_CATEGORIES.map(
       (cat) => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`
@@ -219,21 +234,8 @@
     els.slotDatetimeInput.value = toLocalInputValue(defaultSlot);
   }
 
-  function switchView(viewName) {
-    activeView = viewName;
-    els.navTabs.forEach((btn) => {
-      btn.classList.toggle("is-active", btn.dataset.view === viewName);
-    });
-    els.viewPanels.forEach((panel) => {
-      const match = panel.id === `view-${viewName}`;
-      panel.hidden = !match;
-      panel.classList.toggle("is-active", match);
-    });
-  }
-
-  function renderMemberSwitcherAndNav() {
+  function renderHeaderAndNav() {
     const active = getActiveMember();
-    const balance = Engine.computeWalletBalance(active.ledger);
     const activeBookings = Engine.activeBookingsForLearner(state, active.id);
     const mentorBookings = state.bookings.filter((b) => b.mentorId === active.id);
 
@@ -248,51 +250,129 @@
 
     els.navOffersCount.textContent = String(state.offers.length);
     els.navActiveCount.textContent = `${activeBookings.length}/${Engine.MAX_ACTIVE_BOOKINGS}`;
-    els.navScheduleCount.textContent = String(getSevenDayScheduleItems(active.id, "All").length);
-    els.navBalancePill.textContent = `${balance} cr`;
     els.navMentorCount.textContent = String(mentorBookings.length);
   }
 
-  function renderHeroSummary() {
+  function renderWallet() {
     const active = getActiveMember();
     const balance = Engine.computeWalletBalance(active.ledger);
-    const activeBookings = Engine.activeBookingsForLearner(state, active.id);
-    const myOffers = state.offers.filter((o) => o.mentorId === active.id);
+    const sumLedger = active.ledger.reduce((acc, e) => acc + e.amount, 0);
+    const totalBooked = active.ledger
+      .filter((e) => e.type === "booking")
+      .reduce((acc, e) => acc + Math.abs(e.amount), 0);
+    const totalRefunded = active.ledger
+      .filter((e) => e.type === "refund")
+      .reduce((acc, e) => acc + e.amount, 0);
+    const totalEarned = active.ledger
+      .filter((e) => e.type === "earning")
+      .reduce((acc, e) => acc + e.amount, 0);
 
-    els.heroMemberSummary.innerHTML = `
-      <div class="member-head">
-        <span class="avatar-circle">${escapeHtml(active.avatarInitials)}</span>
-        <div>
-          <strong>${escapeHtml(active.name)}</strong>
-          <div class="rec-meta">${escapeHtml(active.role)}</div>
-        </div>
-      </div>
-      <div class="member-stats-row">
-        <div class="mini-stat">
-          <span>Wallet</span>
-          <strong>${balance} cr</strong>
-        </div>
-        <div class="mini-stat">
-          <span>Active</span>
-          <strong>${activeBookings.length}/${Engine.MAX_ACTIVE_BOOKINGS}</strong>
-        </div>
-        <div class="mini-stat">
-          <span>Offers</span>
-          <strong>${myOffers.length}</strong>
-        </div>
-      </div>
-      <div class="rec-meta">${escapeHtml(active.bio)}</div>
+    els.walletMemberLabel.textContent = `${active.name} · ${active.role}`;
+    els.walletBalanceBadge.textContent = `${balance} Credits`;
+    const formulaText = `${Engine.INITIAL_CREDITS} start + (${
+      sumLedger >= 0 ? "+" : ""
+    }${sumLedger} ledger) = ${balance} Credits`;
+    els.walletFormulaText.textContent = formulaText;
+    els.modalWalletFormula.textContent = `${active.name} · ${formulaText}`;
+
+    els.walletMiniBreakdown.innerHTML = `
+      <div class="mini-stat"><span>Earned</span><strong>+${totalEarned}</strong></div>
+      <div class="mini-stat"><span>Booked</span><strong>-${totalBooked}</strong></div>
+      <div class="mini-stat"><span>Refunded</span><strong>+${totalRefunded}</strong></div>
     `;
+
+    const chrono = [...active.ledger].sort(
+      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime() || a.id.localeCompare(b.id)
+    );
+    let running = Engine.INITIAL_CREDITS;
+    const rows = chrono.map((entry) => {
+      running += entry.amount;
+      return { ...entry, running };
+    });
+
+    const recent = [...rows].reverse().slice(0, 4);
+    if (recent.length === 0) {
+      els.walletRecentList.innerHTML = `<li class="recent-ledger-item"><span>Starting Balance</span><span class="amt-pos">10 cr</span></li>`;
+    } else {
+      els.walletRecentList.innerHTML = recent
+        .map((entry) => {
+          const verb =
+            entry.type === "earning"
+              ? "Earned"
+              : entry.type === "refund"
+                ? "Refunded"
+                : "Booked";
+          const amtText = entry.amount >= 0 ? `+${entry.amount} ${verb}` : `${entry.amount} ${verb}`;
+          return `
+            <li class="recent-ledger-item">
+              <div style="min-width:0;">
+                <div class="recent-ledger-meta">${escapeHtml(entry.relatedSession)}</div>
+              </div>
+              <span class="${entry.amount >= 0 ? "amt-pos" : "amt-neg"}">${escapeHtml(amtText)}</span>
+            </li>
+          `;
+        })
+        .join("");
+    }
+
+    if (rows.length === 0) {
+      els.ledgerTbody.innerHTML = `<tr><td colspan="6">No ledger entries yet. Starting balance: 10 credits.</td></tr>`;
+    } else {
+      els.ledgerTbody.innerHTML = [...rows]
+        .reverse()
+        .map((entry) => {
+          const typeBadge =
+            entry.type === "earning"
+              ? "badge-emerald"
+              : entry.type === "refund"
+                ? "badge-amber"
+                : "badge-neutral";
+          const amtText = entry.amount >= 0 ? `+${entry.amount}` : String(entry.amount);
+          return `
+            <tr>
+              <td class="mono-id">${escapeHtml(entry.id)}</td>
+              <td>${escapeHtml(formatLocalDateTime(entry.date))}</td>
+              <td><span class="badge ${typeBadge}">${escapeHtml(entry.type)}</span></td>
+              <td>${escapeHtml(entry.relatedSession)}</td>
+              <td class="num ${entry.amount >= 0 ? "amt-pos" : "amt-neg"}">${amtText} cr</td>
+              <td class="num">${entry.running} cr</td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+  }
+
+  function renderLeaderboard() {
+    const board = Engine.getLeaderboard(state);
+    els.leaderboardList.innerHTML = board
+      .map((row, idx) => {
+        const ratingStr =
+          row.ratingCount > 0 ? `★ ${row.averageRating.toFixed(1)} (${row.ratingCount})` : "New";
+        return `
+          <li class="leader-item ${idx < 3 ? "is-top" : ""}">
+            <div class="leader-left">
+              <span class="leader-rank">#${idx + 1}</span>
+              <div>
+                <div class="leader-name">${escapeHtml(row.name)}</div>
+                <div class="leader-sub">${row.completedSessions} completed · ${row.earnedCredits} cr earned</div>
+              </div>
+            </div>
+            <div class="leader-score">${ratingStr}</div>
+          </li>
+        `;
+      })
+      .join("");
   }
 
   function renderRecommendations() {
     const active = getActiveMember();
     const now = new Date();
-    const recs = Engine.getRecommendations(state, active.id, now, 4);
-    els.recsSubtitle.textContent = `Personalized for ${active.name} from past bookings & preferred categories`;
+    const recs = Engine.getRecommendations(state, active.id, now, 2);
+    els.recsSubtitle.textContent = `Category-matched for ${active.name}`;
 
     if (recs.length === 0) {
-      els.recsGrid.innerHTML = `<div class="empty-state">No open recommendations right now.</div>`;
+      els.recsGrid.innerHTML = `<div class="empty-state">No open category recommendations right now.</div>`;
       return;
     }
 
@@ -304,21 +384,18 @@
             <div>
               <span class="badge badge-neutral">${escapeHtml(offer.category)}</span>
               <h3>${escapeHtml(offer.title)}</h3>
-              <div class="rec-meta">with ${escapeHtml(mentor ? mentor.name : offer.mentorId)} · ${offer.durationMinutes}m · ${offer.creditCost} cr</div>
+              <div class="rec-meta">${escapeHtml(mentor ? mentor.name : offer.mentorId)} · ${
+          offer.durationMinutes
+        } min · ${offer.creditCost} cr</div>
             </div>
-            <div>
-              <div class="rec-meta" style="margin-bottom:8px;">
-                ★ ${metrics.averageRating > 0 ? metrics.averageRating.toFixed(1) : "New"} · Next: ${escapeHtml(formatLocalDateTime(firstSlot.startAt))}
-              </div>
-              <button
-                type="button"
-                class="btn btn-secondary btn-sm btn-full"
-                data-book-offer="${escapeHtml(offer.id)}"
-                data-book-slot="${escapeHtml(firstSlot.id)}"
-              >
-                Quick Book (${offer.creditCost} cr)
-              </button>
-            </div>
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm btn-full"
+              data-book-offer="${escapeHtml(offer.id)}"
+              data-book-slot="${escapeHtml(firstSlot.id)}"
+            >
+              Book Next Slot (${offer.creditCost} cr)
+            </button>
           </article>
         `;
       })
@@ -330,13 +407,13 @@
     const now = new Date();
     const items = Engine.filterOffers(state, {
       query: els.searchInput.value,
-      category: els.categoryFilter.value,
-      level: els.levelFilter.value,
+      category: selectedCategory,
+      level: selectedLevel,
       sortBy: els.sortSelect.value,
       now,
     });
 
-    els.marketResultsMeta.textContent = `Showing ${items.length} of ${state.offers.length} skill offers`;
+    els.marketResultsMeta.textContent = `Showing ${items.length} of ${state.offers.length} offers`;
 
     if (items.length === 0) {
       els.offersGrid.innerHTML = `<div class="empty-state">No skill offers match your search or filters.</div>`;
@@ -357,85 +434,154 @@
               ? "badge-amber"
               : "badge-emerald";
 
-        const slotsHtml = metrics.fullyBooked
-          ? `<div class="slot-book-row"><span class="slot-time-text">No open slots in the next 7 days.</span><span class="badge badge-danger">Fully Booked</span></div>`
-          : `<div class="slot-chips">${metrics.openSlots
-              .map(
-                (slot) => `
-                  <div class="slot-book-row">
-                    <span class="slot-time-text">${escapeHtml(
-                      formatTimeRange(slot.startAt, offer.durationMinutes)
-                    )}</span>
-                    <button
-                      type="button"
-                      class="btn ${isOwn ? "btn-secondary" : "btn-primary"} btn-sm"
-                      data-book-offer="${escapeHtml(offer.id)}"
-                      data-book-slot="${escapeHtml(slot.id)}"
-                    >
-                      ${isOwn ? "Your Offer" : `Book · ${offer.creditCost} cr`}
-                    </button>
-                  </div>
-                `
-              )
-              .join("")}</div>`;
+        let bookingBarHtml = "";
+        if (metrics.fullyBooked) {
+          bookingBarHtml = `
+            <div class="offer-book-bar">
+              <span class="rec-meta">0 open slots remaining in the next 7 days.</span>
+              <button type="button" class="btn btn-secondary btn-sm" disabled>
+                Fully Booked
+              </button>
+            </div>
+          `;
+        } else {
+          const slotOptions = metrics.openSlots
+            .map(
+              (s) =>
+                `<option value="${escapeHtml(s.id)}">${escapeHtml(
+                  formatTimeRange(s.startAt, offer.durationMinutes)
+                )}</option>`
+            )
+            .join("");
+
+          bookingBarHtml = `
+            <div class="offer-book-bar">
+              <div class="slot-select-wrap">
+                <select class="control-select" aria-label="Select time slot for ${escapeHtml(
+                  offer.title
+                )}" data-slot-select="${escapeHtml(offer.id)}">
+                  ${slotOptions}
+                </select>
+              </div>
+              <button
+                type="button"
+                class="btn ${isOwn ? "btn-secondary" : "btn-primary"} btn-sm"
+                data-book-selected="${escapeHtml(offer.id)}"
+              >
+                ${isOwn ? "Book Session (Own)" : `Book Session (${offer.creditCost} cr)`}
+              </button>
+            </div>
+          `;
+        }
 
         return `
           <article class="offer-card ${metrics.fullyBooked ? "is-fully-booked" : ""}">
-            <div>
-              <div class="offer-top-badges">
-                <span class="badge badge-neutral">${escapeHtml(offer.category)}</span>
-                <span class="badge ${levelBadge}">${escapeHtml(offer.level)}</span>
-                ${
-                  metrics.fullyBooked
-                    ? `<span class="badge badge-danger">Fully Booked</span>`
-                    : `<span class="badge badge-emerald">${metrics.openSlotCount} open slot${
-                        metrics.openSlotCount === 1 ? "" : "s"
-                      }</span>`
-                }
-                ${isOwn ? `<span class="badge badge-mono">Your Offer</span>` : ""}
-              </div>
-              <h3 class="offer-title">${escapeHtml(offer.title)}</h3>
-              <div class="offer-mentor">Mentor: ${escapeHtml(mentor ? mentor.name : offer.mentorId)}</div>
-              <p class="offer-desc">${escapeHtml(offer.description)}</p>
+            <div class="offer-top-badges">
+              <span class="badge badge-neutral">${escapeHtml(offer.category)}</span>
+              <span class="badge ${levelBadge}">${escapeHtml(offer.level)}</span>
+              ${
+                metrics.fullyBooked
+                  ? `<span class="badge badge-danger">Fully Booked</span>`
+                  : `<span class="badge badge-emerald">${metrics.openSlotCount} open slot${
+                      metrics.openSlotCount === 1 ? "" : "s"
+                    }</span>`
+              }
+              ${isOwn ? `<span class="badge badge-mono">Your Offer</span>` : ""}
             </div>
 
-            <div>
-              <div class="offer-metrics" style="margin-bottom:12px;">
-                <span>${offer.durationMinutes} min</span>
-                <span>·</span>
-                <span>${offer.creditCost} credit${offer.creditCost === 1 ? "" : "s"}</span>
-                <span>·</span>
-                <span>${ratingLabel}</span>
+            <div class="offer-title-row">
+              <div>
+                <h3 class="offer-title">${escapeHtml(offer.title)}</h3>
+                <div class="offer-mentor">Mentor: ${escapeHtml(mentor ? mentor.name : offer.mentorId)}</div>
               </div>
-              <div class="slots-section-label">Upcoming 7-Day Slots (1 learner/slot)</div>
-              ${slotsHtml}
             </div>
+
+            <p class="offer-desc">${escapeHtml(offer.description)}</p>
+
+            <div class="offer-metrics">
+              <span>${offer.durationMinutes} min</span>
+              <span>·</span>
+              <span>${offer.creditCost} credit${offer.creditCost === 1 ? "" : "s"}</span>
+              <span>·</span>
+              <span>${ratingLabel}</span>
+            </div>
+
+            ${bookingBarHtml}
           </article>
         `;
       })
       .join("");
   }
 
-  function renderLeaderboard() {
-    const board = Engine.getLeaderboard(state);
-    els.leaderboardList.innerHTML = board
-      .map((row, idx) => {
-        const ratingStr =
-          row.ratingCount > 0 ? `★ ${row.averageRating.toFixed(1)} (${row.ratingCount})` : "New";
+  function getLocalDayKey(date) {
+    const d = date instanceof Date ? date : new Date(date);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function renderScheduleDrawer() {
+    const active = getActiveMember();
+    const memberById = Object.fromEntries(state.members.map((m) => [m.id, m]));
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const days = [];
+    for (let i = 0; i < 7; i += 1) {
+      const d = new Date(startOfToday.getFullYear(), startOfToday.getMonth(), startOfToday.getDate() + i);
+      days.push({
+        index: i,
+        key: getLocalDayKey(d),
+        label: d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }),
+      });
+    }
+    const validKeys = new Set(days.map((d) => d.key));
+    const items = [];
+    for (const b of state.bookings) {
+      if (b.status !== "Booked" && b.status !== "Completed") continue;
+      const key = getLocalDayKey(b.startAt);
+      if (!validKeys.has(key)) continue;
+      if (b.learnerId === active.id) items.push({ b, role: "Learner", key });
+      if (b.mentorId === active.id) items.push({ b, role: "Mentor", key });
+    }
+    items.sort((a, b) => new Date(a.b.startAt).getTime() - new Date(b.b.startAt).getTime());
+
+    els.scheduleDaysList.innerHTML = days
+      .map((day) => {
+        const dayItems = items.filter((it) => it.key === day.key);
+        const rowsHtml =
+          dayItems.length === 0
+            ? `<div class="rec-meta">No sessions scheduled</div>`
+            : dayItems
+                .map(({ b, role }) => {
+                  const s = new Date(b.startAt).toLocaleTimeString(undefined, {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  });
+                  const e = new Date(b.endAt).toLocaleTimeString(undefined, {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  });
+                  const otherId = role === "Learner" ? b.mentorId : b.learnerId;
+                  const other = memberById[otherId];
+                  return `
+                    <div class="schedule-slot-row">
+                      <span><strong>${escapeHtml(`${s}–${e}`)}</strong> · ${escapeHtml(b.skillTitle)}</span>
+                      <span class="badge ${b.status === "Booked" ? "badge-brand" : "badge-emerald"}">${escapeHtml(
+                        role
+                      )} · ${escapeHtml(other ? other.name : otherId)}</span>
+                    </div>
+                  `;
+                })
+                .join("");
         return `
-          <li class="leader-item ${idx < 3 ? "is-top" : ""}">
-            <div class="leader-left">
-              <span class="leader-rank">#${idx + 1}</span>
-              <span class="avatar-circle" aria-hidden="true">${escapeHtml(row.avatarInitials)}</span>
-              <div>
-                <div class="leader-name">${escapeHtml(row.name)}</div>
-                <div class="leader-sub">${escapeHtml(row.role)} · ${row.offerCount} offer${
-          row.offerCount === 1 ? "" : "s"
-        } · ${row.completedSessions} completed · ${row.earnedCredits} cr earned</div>
-              </div>
+          <div class="schedule-day-card">
+            <div class="schedule-day-header">
+              <span>${escapeHtml(day.label)}${day.index === 0 ? " (Today)" : ""}</span>
+              <span class="mono-id">${dayItems.length} session${dayItems.length === 1 ? "" : "s"}</span>
             </div>
-            <div class="leader-score">${ratingStr}</div>
-          </li>
+            ${rowsHtml}
+          </div>
         `;
       })
       .join("");
@@ -445,6 +591,9 @@
     const active = getActiveMember();
     const now = new Date();
     const memberById = Object.fromEntries(state.members.map((m) => [m.id, m]));
+    const activeCount = Engine.activeBookingsForLearner(state, active.id).length;
+    els.sessionsLimitMeta.textContent = `${activeCount}/${Engine.MAX_ACTIVE_BOOKINGS} active Booked · >=2h full refund, <2h 50% floor`;
+
     let sessions = state.bookings
       .filter((b) => b.learnerId === active.id)
       .sort((a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime());
@@ -457,158 +606,88 @@
       els.sessionsList.innerHTML = `<div class="empty-state">No ${
         sessionStatusFilter === "All" ? "" : sessionStatusFilter.toLowerCase() + " "
       }sessions for ${escapeHtml(active.name)}.</div>`;
-      return;
-    }
+    } else {
+      els.sessionsList.innerHTML = sessions
+        .map((b) => {
+          const mentor = memberById[b.mentorId];
+          const statusBadge =
+            b.status === "Booked"
+              ? "badge-brand"
+              : b.status === "Completed"
+                ? "badge-emerald"
+                : "badge-neutral";
 
-    els.sessionsList.innerHTML = sessions
-      .map((b) => {
-        const mentor = memberById[b.mentorId];
-        const statusBadge =
-          b.status === "Booked"
-            ? "badge-brand"
-            : b.status === "Completed"
-              ? "badge-emerald"
-              : "badge-neutral";
-
-        let actionsHtml = "";
-        if (b.status === "Booked") {
-          const { amount, tier } = Engine.computeRefundAmount(b.creditCost, b.startAt, now);
-          const policyText =
-            tier === "full"
-              ? `>= 2h before start: Full refund (+${amount} cr)`
-              : `< 2h before start: 50% floor refund (+${amount} cr)`;
-          actionsHtml = `
-            <span class="badge ${tier === "full" ? "badge-emerald" : "badge-amber"}">${escapeHtml(policyText)}</span>
-            <button type="button" class="btn btn-danger-outline btn-sm" data-cancel-booking="${escapeHtml(b.id)}">
-              Cancel Booking
-            </button>
-          `;
-        } else if (b.status === "Completed") {
-          if (b.rating !== null && b.rating !== undefined) {
-            actionsHtml = `<span class="badge badge-emerald">Rated ${b.rating}/5 ★</span>`;
-          } else {
+          let actionsHtml = "";
+          if (b.status === "Booked") {
+            const { amount, tier } = Engine.computeRefundAmount(b.creditCost, b.startAt, now);
+            const refundText =
+              tier === "full"
+                ? `>=2h: +${amount} cr (100%)`
+                : `<2h: +${amount} cr (50% floor)`;
             actionsHtml = `
-              <div class="rating-row" aria-label="Rate completed session">
-                <span class="rec-meta">Rate mentor:</span>
-                ${[1, 2, 3, 4, 5]
-                  .map(
-                    (stars) =>
-                      `<button type="button" class="star-btn" data-rate-booking="${escapeHtml(
-                        b.id
-                      )}" data-rate-stars="${stars}">${stars}★</button>`
-                  )
-                  .join("")}
-              </div>
+              <span class="badge ${tier === "full" ? "badge-emerald" : "badge-amber"}">${escapeHtml(
+                refundText
+              )}</span>
+              <button type="button" class="btn btn-danger-outline btn-sm" data-cancel-booking="${escapeHtml(
+                b.id
+              )}">
+                Cancel
+              </button>
             `;
+          } else if (b.status === "Completed") {
+            if (b.rating !== null && b.rating !== undefined) {
+              actionsHtml = `<span class="badge badge-emerald">Rated ${b.rating}/5 ★</span>`;
+            } else {
+              actionsHtml = `
+                <div class="rating-row" aria-label="Rate completed session">
+                  <span class="rec-meta">Rate:</span>
+                  ${[1, 2, 3, 4, 5]
+                    .map(
+                      (stars) =>
+                        `<button type="button" class="star-btn" data-rate-booking="${escapeHtml(
+                          b.id
+                        )}" data-rate-stars="${stars}">${stars}★</button>`
+                    )
+                    .join("")}
+                </div>
+              `;
+            }
+          } else {
+            actionsHtml = `<span class="badge badge-neutral">Refunded +${b.refundAmount ?? 0} cr</span>`;
           }
-        } else {
-          actionsHtml = `<span class="badge badge-neutral">Refunded: +${b.refundAmount ?? 0} cr</span>`;
-        }
 
-        return `
-          <article class="session-card">
-            <div class="session-main">
-              <div class="session-id-row">
-                <span class="mono-id">${escapeHtml(b.id)}</span>
-                <span class="badge ${statusBadge}">${escapeHtml(b.status)}</span>
-                <span class="badge badge-neutral">${b.creditCost} credit${b.creditCost === 1 ? "" : "s"}</span>
+          return `
+            <article class="session-card">
+              <div>
+                <div class="session-id-row">
+                  <span class="mono-id">${escapeHtml(b.id)}</span>
+                  <span class="badge ${statusBadge}">${escapeHtml(b.status)}</span>
+                  <span class="badge badge-neutral">${b.creditCost} cr</span>
+                </div>
+                <h4 class="session-title">${escapeHtml(b.skillTitle)}</h4>
+                <div class="session-meta">
+                  ${escapeHtml(mentor ? mentor.name : b.mentorId)} · ${escapeHtml(
+                    formatTimeRange(b.startAt, b.durationMinutes)
+                  )}
+                </div>
               </div>
-              <h3 class="session-title">${escapeHtml(b.skillTitle)}</h3>
-              <div class="session-meta">
-                Mentor: <strong>${escapeHtml(mentor ? mentor.name : b.mentorId)}</strong> ·
-                ${escapeHtml(formatTimeRange(b.startAt, b.durationMinutes))} (${b.durationMinutes} min)
-              </div>
-            </div>
-            <div class="session-actions">${actionsHtml}</div>
-          </article>
-        `;
-      })
-      .join("");
-  }
-
-  function renderWallet() {
-    const active = getActiveMember();
-    const balance = Engine.computeWalletBalance(active.ledger);
-    const sumLedger = active.ledger.reduce((acc, e) => acc + e.amount, 0);
-    const totalBookings = active.ledger
-      .filter((e) => e.type === "booking")
-      .reduce((acc, e) => acc + Math.abs(e.amount), 0);
-    const totalRefunds = active.ledger
-      .filter((e) => e.type === "refund")
-      .reduce((acc, e) => acc + e.amount, 0);
-    const totalEarnings = active.ledger
-      .filter((e) => e.type === "earning")
-      .reduce((acc, e) => acc + e.amount, 0);
-
-    els.walletSummaryGrid.innerHTML = `
-      <div class="wallet-stat-card">
-        <span>Current Balance</span>
-        <strong>${balance} cr</strong>
-      </div>
-      <div class="wallet-stat-card">
-        <span>Bookings Spent</span>
-        <strong>-${totalBookings} cr</strong>
-      </div>
-      <div class="wallet-stat-card">
-        <span>Refunds Credited</span>
-        <strong>+${totalRefunds} cr</strong>
-      </div>
-      <div class="wallet-stat-card">
-        <span>Mentor Earnings</span>
-        <strong>+${totalEarnings} cr</strong>
-      </div>
-    `;
-
-    els.walletFormulaText.textContent = `Invariant verified: ${Engine.INITIAL_CREDITS} starting + (${
-      sumLedger >= 0 ? "+" : ""
-    }${sumLedger} ledger sum) = ${balance} credits`;
-
-    const chrono = [...active.ledger].sort(
-      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime() || a.id.localeCompare(b.id)
-    );
-    let running = Engine.INITIAL_CREDITS;
-    const rowsWithRunning = chrono.map((entry) => {
-      running += entry.amount;
-      return { ...entry, running };
-    });
-
-    if (rowsWithRunning.length === 0) {
-      els.ledgerTbody.innerHTML = `<tr><td colspan="6">No ledger entries yet. Starting balance: 10 credits.</td></tr>`;
-      return;
+              <div class="session-actions">${actionsHtml}</div>
+            </article>
+          `;
+        })
+        .join("");
     }
 
-    els.ledgerTbody.innerHTML = [...rowsWithRunning]
-      .reverse()
-      .map((entry) => {
-        const typeBadge =
-          entry.type === "earning"
-            ? "badge-emerald"
-            : entry.type === "refund"
-              ? "badge-amber"
-              : "badge-neutral";
-        const amtClass = entry.amount >= 0 ? "amt-pos" : "amt-neg";
-        const amtText = entry.amount >= 0 ? `+${entry.amount}` : String(entry.amount);
-        return `
-          <tr>
-            <td class="mono-id">${escapeHtml(entry.id)}</td>
-            <td>${escapeHtml(formatLocalDateTime(entry.date))}</td>
-            <td><span class="badge ${typeBadge}">${escapeHtml(entry.type)}</span></td>
-            <td>${escapeHtml(entry.relatedSession)}</td>
-            <td class="num ${amtClass}">${amtText} cr</td>
-            <td class="num">${entry.running} cr</td>
-          </tr>
-        `;
-      })
-      .join("");
+    renderScheduleDrawer();
   }
 
   function renderDraftSlots() {
     if (draftSlots.length === 0) {
-      els.draftSlotsList.innerHTML = `<li class="rec-meta">No slots added yet. Add at least 1 future slot within 7 days.</li>`;
+      els.draftSlotsList.innerHTML = `<li class="rec-meta">No slots added yet (>= 1 future slot required).</li>`;
       return;
     }
-    const sorted = [...draftSlots].sort();
-    els.draftSlotsList.innerHTML = sorted
+    els.draftSlotsList.innerHTML = [...draftSlots]
+      .sort()
       .map(
         (iso) => `
           <li class="draft-slot-item">
@@ -630,7 +709,7 @@
       .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
 
     if (mentorBookings.length === 0) {
-      els.mentorBookingsList.innerHTML = `<div class="empty-state">No learner bookings on ${escapeHtml(
+      els.mentorBookingsList.innerHTML = `<div class="empty-state">No bookings on ${escapeHtml(
         active.name
       )}'s offers yet.</div>`;
     } else {
@@ -642,19 +721,17 @@
           if (b.status === "Booked") {
             if (hasStarted) {
               actionHtml = `
-                <button type="button" class="btn btn-emerald btn-sm" data-complete-booking="${escapeHtml(b.id)}">
+                <button type="button" class="btn btn-emerald btn-sm" data-complete-booking="${escapeHtml(
+                  b.id
+                )}">
                   Mark Completed (+${b.creditCost} cr)
                 </button>
               `;
             } else {
-              actionHtml = `
-                <span class="badge badge-neutral" title="Can only complete after scheduled start time">
-                  Completes after start time
-                </span>
-              `;
+              actionHtml = `<span class="badge badge-neutral">Completes after start time</span>`;
             }
           } else if (b.status === "Completed") {
-            actionHtml = `<span class="badge badge-emerald">Completed (+${b.creditCost} cr earned)</span>`;
+            actionHtml = `<span class="badge badge-emerald">Completed (+${b.creditCost} cr)</span>`;
           } else {
             actionHtml = `<span class="badge badge-neutral">Cancelled</span>`;
           }
@@ -672,11 +749,10 @@
                         : "badge-neutral"
                   }">${escapeHtml(b.status)}</span>
                 </div>
-                <strong>${escapeHtml(b.skillTitle)}</strong>
-                <div class="rec-meta">
-                  Learner: ${escapeHtml(learner ? learner.name : b.learnerId)} ·
-                  ${escapeHtml(formatTimeRange(b.startAt, b.durationMinutes))}
-                </div>
+                <strong style="font-size:13.5px;">${escapeHtml(b.skillTitle)}</strong>
+                <div class="rec-meta">${escapeHtml(
+                  learner ? learner.name : b.learnerId
+                )} · ${escapeHtml(formatTimeRange(b.startAt, b.durationMinutes))}</div>
               </div>
               <div>${actionHtml}</div>
             </div>
@@ -687,7 +763,7 @@
 
     const myOffers = state.offers.filter((o) => o.mentorId === active.id);
     if (myOffers.length === 0) {
-      els.mentorOffersList.innerHTML = `<div class="empty-state">You have not published any offers yet.</div>`;
+      els.mentorOffersList.innerHTML = `<div class="empty-state">No published offers yet.</div>`;
     } else {
       els.mentorOffersList.innerHTML = myOffers
         .map((offer) => {
@@ -695,22 +771,14 @@
           return `
             <div class="mentor-row-card">
               <div>
-                <strong>${escapeHtml(offer.title)}</strong>
-                <div class="rec-meta">
-                  ${escapeHtml(offer.category)} · ${escapeHtml(offer.level)} ·
-                  ${offer.durationMinutes}m · ${offer.creditCost} cr ·
-                  ★ ${metrics.averageRating > 0 ? metrics.averageRating.toFixed(1) : "New"}
-                </div>
+                <strong style="font-size:13.5px;">${escapeHtml(offer.title)}</strong>
+                <div class="rec-meta">${escapeHtml(offer.level)} · ${offer.durationMinutes} min · ${
+            offer.creditCost
+          } cr · ★ ${metrics.averageRating > 0 ? metrics.averageRating.toFixed(1) : "New"}</div>
               </div>
-              <div>
-                ${
-                  metrics.fullyBooked
-                    ? `<span class="badge badge-danger">Fully Booked</span>`
-                    : `<span class="badge badge-emerald">${metrics.openSlotCount} open slot${
-                        metrics.openSlotCount === 1 ? "" : "s"
-                      }</span>`
-                }
-              </div>
+              <span class="badge ${metrics.fullyBooked ? "badge-danger" : "badge-emerald"}">${
+            metrics.fullyBooked ? "Fully Booked" : `${metrics.openSlotCount} open`
+          }</span>
             </div>
           `;
         })
@@ -718,220 +786,18 @@
     }
   }
 
-  function renderSimulator() {
-    els.simulatorGrid.innerHTML = Engine.SIMULATOR_PRESETS.map((preset) => {
-      const result = simResults[preset.id];
-      const resultHtml = result
-        ? `
-          <div class="sim-result ${result.outcome === "ALLOWED" ? "is-allowed" : "is-blocked"}">
-            <div class="session-id-row" style="margin-bottom:4px;">
-              <span class="badge ${result.outcome === "ALLOWED" ? "badge-emerald" : "badge-amber"}">
-                ${escapeHtml(result.outcome)}
-              </span>
-              ${
-                result.errorCode
-                  ? `<span class="mono-id">code: ${escapeHtml(result.errorCode)}</span>`
-                  : ""
-              }
-              <span class="mono-id">Wallet: ${result.beforeBalance} → ${result.afterBalance} cr</span>
-            </div>
-            <div>${escapeHtml(result.message)}</div>
-          </div>
-        `
-        : `<div class="sim-result">Click <strong>Run Preset</strong> to execute this rule check against the domain engine.</div>`;
-
-      return `
-        <article class="sim-card">
-          <div>
-            <h2>${escapeHtml(preset.title)}</h2>
-            <p class="sim-rule">${escapeHtml(preset.ruleSummary)}</p>
-            <p class="sim-expected">Expected: ${escapeHtml(preset.expectedOutcome)}</p>
-          </div>
-          <div>
-            ${resultHtml}
-            <button type="button" class="btn btn-secondary btn-sm" style="margin-top:10px;" data-run-sim="${escapeHtml(
-              preset.id
-            )}">
-              Run Preset
-            </button>
-          </div>
-        </article>
-      `;
-    }).join("");
-  }
-
-  function getLocalDayKey(date) {
-    const d = date instanceof Date ? date : new Date(date);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
-  }
-
-  function getSevenDayWindowDates(baseNow = new Date()) {
-    const startOfToday = new Date(baseNow.getFullYear(), baseNow.getMonth(), baseNow.getDate());
-    const days = [];
-    for (let i = 0; i < 7; i += 1) {
-      const dayDate = new Date(startOfToday.getFullYear(), startOfToday.getMonth(), startOfToday.getDate() + i);
-      days.push({
-        index: i,
-        key: getLocalDayKey(dayDate),
-        date: dayDate,
-        label: dayDate.toLocaleDateString(undefined, {
-          weekday: "long",
-          month: "short",
-          day: "numeric",
-        }),
-      });
-    }
-    return days;
-  }
-
-  function getSevenDayScheduleItems(memberId, roleFilter = "All") {
-    const days = getSevenDayWindowDates(new Date());
-    const validKeys = new Set(days.map((d) => d.key));
-    const items = [];
-
-    for (const b of state.bookings) {
-      if (b.status !== "Booked" && b.status !== "Completed") continue;
-      const dayKey = getLocalDayKey(b.startAt);
-      if (!validKeys.has(dayKey)) continue;
-
-      if (b.learnerId === memberId && (roleFilter === "All" || roleFilter === "Learner")) {
-        items.push({ booking: b, role: "Learner", dayKey });
-      }
-      if (b.mentorId === memberId && (roleFilter === "All" || roleFilter === "Mentor")) {
-        items.push({ booking: b, role: "Mentor", dayKey });
-      }
-    }
-
-    items.sort(
-      (a, b) => new Date(a.booking.startAt).getTime() - new Date(b.booking.startAt).getTime()
-    );
-    return items;
-  }
-
-  function renderSchedule() {
-    const active = getActiveMember();
-    const memberById = Object.fromEntries(state.members.map((m) => [m.id, m]));
-    const days = getSevenDayWindowDates(new Date());
-    const items = getSevenDayScheduleItems(active.id, scheduleRoleFilter);
-
-    const bookedCount = items.filter((item) => item.booking.status === "Booked").length;
-    const completedCount = items.filter((item) => item.booking.status === "Completed").length;
-
-    els.scheduleSummaryGrid.innerHTML = `
-      <div class="wallet-stat-card">
-        <span>7-Day Commitments</span>
-        <strong>${items.length}</strong>
-      </div>
-      <div class="wallet-stat-card">
-        <span>Booked Upcoming</span>
-        <strong>${bookedCount}</strong>
-      </div>
-      <div class="wallet-stat-card">
-        <span>Completed in Window</span>
-        <strong>${completedCount}</strong>
-      </div>
-    `;
-
-    const grouped = Object.fromEntries(days.map((d) => [d.key, []]));
-    for (const item of items) {
-      grouped[item.dayKey].push(item);
-    }
-
-    els.scheduleDaysList.innerHTML = days
-      .map((day) => {
-        const dayItems = grouped[day.key];
-        const overlapIds = new Set();
-        for (let i = 0; i < dayItems.length; i += 1) {
-          for (let j = i + 1; j < dayItems.length; j += 1) {
-            const a = dayItems[i].booking;
-            const b = dayItems[j].booking;
-            if (Engine.slotsOverlap(a.startAt, a.durationMinutes, b.startAt, b.durationMinutes)) {
-              overlapIds.add(`${a.id}-${dayItems[i].role}`);
-              overlapIds.add(`${b.id}-${dayItems[j].role}`);
-            }
-          }
-        }
-
-        const rowsHtml =
-          dayItems.length === 0
-            ? `<div class="rec-meta">No Booked or Completed sessions scheduled for this date.</div>`
-            : `<div class="schedule-slots-stack">${dayItems
-                .map(({ booking, role }) => {
-                  const start = new Date(booking.startAt);
-                  const end = new Date(booking.endAt);
-                  const t1 = start.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-                  const t2 = end.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-                  const counterpartyId = role === "Learner" ? booking.mentorId : booking.learnerId;
-                  const counterparty = memberById[counterpartyId];
-                  const isOverlap = overlapIds.has(`${booking.id}-${role}`);
-                  return `
-                    <div class="schedule-slot-row ${isOverlap ? "is-overlap" : ""}">
-                      <div class="schedule-slot-time">${escapeHtml(`${t1} – ${t2}`)}</div>
-                      <div class="schedule-slot-body">
-                        <strong>${escapeHtml(booking.skillTitle)}</strong>
-                        <div class="rec-meta">
-                          ${role === "Learner" ? "Mentor" : "Learner"}: ${escapeHtml(
-                            counterparty ? counterparty.name : counterpartyId
-                          )} · ${booking.durationMinutes} min · ${booking.creditCost} cr
-                        </div>
-                      </div>
-                      <div class="schedule-slot-badges">
-                        <span class="mono-id">${escapeHtml(booking.id)}</span>
-                        <span class="badge ${role === "Learner" ? "badge-neutral" : "badge-mono"}">As ${role}</span>
-                        <span class="badge ${
-                          booking.status === "Booked" ? "badge-brand" : "badge-emerald"
-                        }">${escapeHtml(booking.status)}</span>
-                        ${isOverlap ? `<span class="badge badge-amber">Overlap Notice</span>` : ""}
-                      </div>
-                    </div>
-                  `;
-                })
-                .join("")}</div>`;
-
-        return `
-          <article class="schedule-day-card">
-            <div class="schedule-day-header">
-              <h2 class="schedule-day-title">
-                ${escapeHtml(day.label)}
-                ${day.index === 0 ? `<span class="badge badge-brand">Today</span>` : ""}
-              </h2>
-              <span class="badge badge-neutral">${dayItems.length} session${
-          dayItems.length === 1 ? "" : "s"
-        }</span>
-            </div>
-            ${rowsHtml}
-          </article>
-        `;
-      })
-      .join("");
-  }
-
   function renderAll() {
-    renderMemberSwitcherAndNav();
-    renderHeroSummary();
+    renderHeaderAndNav();
+    renderWallet();
+    renderLeaderboard();
     renderRecommendations();
     renderMarketplace();
-    renderLeaderboard();
     renderSessions();
-    renderSchedule();
-    renderWallet();
     renderDraftSlots();
     renderMentorDesk();
-    renderSimulator();
   }
 
   // Event Wiring
-  els.navTabs.forEach((btn) => {
-    btn.addEventListener("click", () => switchView(btn.dataset.view));
-  });
-
-  if (els.brandMark) {
-    els.brandMark.addEventListener("click", () => switchView("marketplace"));
-  }
-
   els.themeSwitcher.addEventListener("change", (e) => {
     applyTheme(e.target.value, true);
     showToast(`Theme switched to ${e.target.value.charAt(0).toUpperCase() + e.target.value.slice(1)}`);
@@ -951,43 +817,72 @@
   els.resetDemoBtn.addEventListener("click", () => {
     state = Engine.buildDemoState(new Date());
     draftSlots = [];
-    simResults = {};
+    selectedCategory = "All";
+    selectedLevel = "All";
+    sessionStatusFilter = "All";
+    els.searchInput.value = "";
+    els.sortSelect.value = "rating_desc";
     applyTheme("light", true);
+    populateStaticControls();
+    els.levelPills.forEach((b) => b.classList.toggle("is-active", b.dataset.levelPill === "All"));
+    els.sessionFilterBtns.forEach((b) =>
+      b.classList.toggle("is-active", b.dataset.sessionFilter === "All")
+    );
     setInlineAlert(els.marketFeedback, "");
     setInlineAlert(els.sessionsFeedback, "");
     setInlineAlert(els.createOfferFeedback, "");
     setInlineAlert(els.mentorBookingsFeedback, "");
+    els.simOutputBox.className = "sim-output-box";
+    els.simOutputBox.textContent =
+      "Click any preset above to verify refund math or booking guardrails.";
     saveState();
     renderAll();
     showToast("Demo data and theme reset to clean initial SkillSwap state.", "success");
   });
 
-  [els.searchInput, els.categoryFilter, els.levelFilter, els.sortSelect].forEach((ctrl) => {
-    ctrl.addEventListener("input", renderMarketplace);
-    ctrl.addEventListener("change", renderMarketplace);
+  els.navTabs.forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
-  // Marketplace & Recommendations booking delegation
   document.addEventListener("click", (e) => {
-    const bookBtn = e.target.closest("[data-book-offer]");
-    if (bookBtn) {
-      const offerId = bookBtn.dataset.bookOffer;
-      const slotId = bookBtn.dataset.bookSlot;
-      const active = getActiveMember();
-      try {
-        const booking = Engine.bookSession(state, active.id, offerId, slotId, new Date());
-        saveState();
-        setInlineAlert(
-          els.marketFeedback,
-          `Booked ${booking.id} (${booking.skillTitle}) for ${booking.creditCost} credits.`,
-          "success"
-        );
-        showToast(`Booked ${booking.id} (-${booking.creditCost} cr)`, "success");
-        renderAll();
-      } catch (err) {
-        setInlineAlert(els.marketFeedback, err.message, "error");
-        showToast(err.message, "error");
-      }
+    const tabJump = e.target.closest("[data-tab-jump]");
+    if (tabJump) {
+      switchTab(tabJump.dataset.tabJump);
+      return;
+    }
+
+    const catPill = e.target.closest("[data-category-pill]");
+    if (catPill) {
+      selectedCategory = catPill.dataset.categoryPill;
+      Array.from(els.categoryPills.querySelectorAll("[data-category-pill]")).forEach((b) =>
+        b.classList.toggle("is-active", b.dataset.categoryPill === selectedCategory)
+      );
+      renderMarketplace();
+      return;
+    }
+
+    const lvlPill = e.target.closest("[data-level-pill]");
+    if (lvlPill) {
+      selectedLevel = lvlPill.dataset.levelPill;
+      els.levelPills.forEach((b) =>
+        b.classList.toggle("is-active", b.dataset.levelPill === selectedLevel)
+      );
+      renderMarketplace();
+      return;
+    }
+
+    const bookSelectedBtn = e.target.closest("[data-book-selected]");
+    if (bookSelectedBtn) {
+      const offerId = bookSelectedBtn.dataset.bookSelected;
+      const selectEl = document.querySelector(`[data-slot-select="${offerId}"]`);
+      const slotId = selectEl ? selectEl.value : "";
+      handleBook(offerId, slotId);
+      return;
+    }
+
+    const quickBookBtn = e.target.closest("[data-book-offer]");
+    if (quickBookBtn) {
+      handleBook(quickBookBtn.dataset.bookOffer, quickBookBtn.dataset.bookSlot);
       return;
     }
 
@@ -1029,7 +924,9 @@
         saveState();
         setInlineAlert(
           els.sessionsFeedback,
-          `Rated ${bookingId} ${stars}/5 ★. "${offer.title}" average is now ${metrics.averageRating.toFixed(2)}.`,
+          `Rated ${bookingId} ${stars}/5 ★. "${offer.title}" average is now ${metrics.averageRating.toFixed(
+            2
+          )}.`,
           "success"
         );
         showToast(`Rating saved (${stars}/5 ★)`, "success");
@@ -1073,10 +970,43 @@
     const simBtn = e.target.closest("[data-run-sim]");
     if (simBtn) {
       const presetId = simBtn.dataset.runSim;
-      simResults[presetId] = Engine.runSimulationPreset(presetId, new Date());
-      renderSimulator();
+      const res = Engine.runSimulationPreset(presetId, new Date());
+      els.simOutputBox.className = `sim-output-box ${
+        res.outcome === "ALLOWED" ? "is-allowed" : "is-blocked"
+      }`;
+      els.simOutputBox.innerHTML = `
+        <div class="session-id-row" style="margin-bottom:4px;">
+          <span class="badge ${res.outcome === "ALLOWED" ? "badge-emerald" : "badge-amber"}">${escapeHtml(
+            res.outcome
+          )}</span>
+          ${res.errorCode ? `<span class="mono-id">code: ${escapeHtml(res.errorCode)}</span>` : ""}
+          <span class="mono-id">Wallet: ${res.beforeBalance} → ${res.afterBalance} cr</span>
+        </div>
+        <div><strong>${escapeHtml(res.title)}:</strong> ${escapeHtml(res.message)}</div>
+      `;
     }
   });
+
+  function handleBook(offerId, slotId) {
+    const active = getActiveMember();
+    try {
+      const booking = Engine.bookSession(state, active.id, offerId, slotId, new Date());
+      saveState();
+      setInlineAlert(
+        els.marketFeedback,
+        `Booked ${booking.id} (${booking.skillTitle}) for ${booking.creditCost} credits.`,
+        "success"
+      );
+      showToast(`Booked ${booking.id} (-${booking.creditCost} cr)`, "success");
+      renderAll();
+    } catch (err) {
+      setInlineAlert(els.marketFeedback, err.message, "error");
+      showToast(err.message, "error");
+    }
+  }
+
+  els.searchInput.addEventListener("input", renderMarketplace);
+  els.sortSelect.addEventListener("change", renderMarketplace);
 
   els.sessionFilterBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1088,17 +1018,13 @@
     });
   });
 
-  els.scheduleFilterBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      scheduleRoleFilter = btn.dataset.scheduleFilter;
-      els.scheduleFilterBtns.forEach((b) =>
-        b.classList.toggle("is-active", b.dataset.scheduleFilter === scheduleRoleFilter)
-      );
-      renderSchedule();
-    });
+  els.toggleScheduleBtn.addEventListener("click", () => {
+    scheduleOpen = !scheduleOpen;
+    els.scheduleDrawer.hidden = !scheduleOpen;
+    els.toggleScheduleBtn.textContent = scheduleOpen ? "Hide Schedule" : "7-Day Schedule";
   });
 
-  els.exportCsvBtn.addEventListener("click", () => {
+  function downloadCsv() {
     const active = getActiveMember();
     const csv = Engine.exportLedgerCsv(state, active.id);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -1111,6 +1037,26 @@
     link.remove();
     URL.revokeObjectURL(url);
     showToast(`Exported CSV ledger for ${active.name}`, "success");
+  }
+
+  els.exportCsvBtn.addEventListener("click", downloadCsv);
+  els.modalExportCsvBtn.addEventListener("click", downloadCsv);
+
+  els.openHistoryBtn.addEventListener("click", () => {
+    els.historyModal.hidden = false;
+  });
+  els.closeHistoryBtn.addEventListener("click", () => {
+    els.historyModal.hidden = true;
+  });
+  els.historyModal.addEventListener("click", (e) => {
+    if (e.target === els.historyModal) {
+      els.historyModal.hidden = true;
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !els.historyModal.hidden) {
+      els.historyModal.hidden = true;
+    }
   });
 
   els.addSlotBtn.addEventListener("click", () => {
@@ -1186,15 +1132,6 @@
     }
   });
 
-  els.runAllSimsBtn.addEventListener("click", () => {
-    const now = new Date();
-    for (const preset of Engine.SIMULATOR_PRESETS) {
-      simResults[preset.id] = Engine.runSimulationPreset(preset.id, now);
-    }
-    renderSimulator();
-    showToast("Executed all 6 SkillSwap simulator presets.", "success");
-  });
-
   els.copyEmailBtn.addEventListener("click", async () => {
     const email = "snehaakumari26@gmail.com";
     try {
@@ -1209,12 +1146,12 @@
     e.preventDefault();
     const topic = encodeURIComponent(`[PeerLearning SkillSwap] ${els.fbTopic.value}`);
     const body = encodeURIComponent(
-      `${els.fbNotes.value.trim() || "Feedback notes:"}\n\n---\nProject: PeerLearning (SkillSwap)\nRoll Number: 2601030086`
+      `${els.fbNotes.value.trim() || "Feedback notes:"}\n\n---\nProject: PeerLearning (SkillSwap)\nRoll No: 2601030086`
     );
     window.location.href = `mailto:snehaakumari26@gmail.com?subject=${topic}&body=${body}`;
   });
 
   applyTheme(activeTheme, false);
-  populateStaticSelects();
+  populateStaticControls();
   renderAll();
 })();
