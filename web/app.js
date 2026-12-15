@@ -6,13 +6,19 @@
     throw new Error("SkillSwapEngineLib failed to load.");
   }
 
+  const THEME_STORAGE_KEY = "peerlearning_skillswap_theme_v1";
+  const ALLOWED_THEMES = ["light", "dark", "red"];
+
   let state = loadState();
+  let activeTheme = loadTheme();
   let activeView = "marketplace";
   let sessionStatusFilter = "All";
+  let scheduleRoleFilter = "All";
   let draftSlots = [];
   let simResults = {};
 
   const els = {
+    themeSwitcher: document.getElementById("theme-switcher"),
     memberSwitcher: document.getElementById("member-switcher"),
     resetDemoBtn: document.getElementById("reset-demo-btn"),
     navTabs: Array.from(document.querySelectorAll(".nav-tab")),
@@ -20,6 +26,7 @@
     viewPanels: Array.from(document.querySelectorAll(".view-panel")),
     navOffersCount: document.getElementById("nav-offers-count"),
     navActiveCount: document.getElementById("nav-active-count"),
+    navScheduleCount: document.getElementById("nav-schedule-count"),
     navBalancePill: document.getElementById("nav-balance-pill"),
     navMentorCount: document.getElementById("nav-mentor-count"),
     heroMemberSummary: document.getElementById("hero-member-summary"),
@@ -36,6 +43,9 @@
     sessionsList: document.getElementById("sessions-list"),
     sessionsFeedback: document.getElementById("sessions-feedback"),
     sessionFilterBtns: Array.from(document.querySelectorAll("[data-session-filter]")),
+    scheduleSummaryGrid: document.getElementById("schedule-summary-grid"),
+    scheduleDaysList: document.getElementById("schedule-days-list"),
+    scheduleFilterBtns: Array.from(document.querySelectorAll("[data-schedule-filter]")),
     walletSummaryGrid: document.getElementById("wallet-summary-grid"),
     walletFormulaText: document.getElementById("wallet-formula-text"),
     ledgerTbody: document.getElementById("ledger-tbody"),
@@ -63,6 +73,34 @@
     fbNotes: document.getElementById("fb-notes"),
     toastRegion: document.getElementById("toast-region"),
   };
+
+  function loadTheme() {
+    try {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved && ALLOWED_THEMES.includes(saved)) {
+        return saved;
+      }
+    } catch (_err) {
+      // Ignore storage access errors
+    }
+    return "light";
+  }
+
+  function applyTheme(theme, persist = true) {
+    const nextTheme = ALLOWED_THEMES.includes(theme) ? theme : "light";
+    activeTheme = nextTheme;
+    document.documentElement.setAttribute("data-theme", nextTheme);
+    if (els.themeSwitcher) {
+      els.themeSwitcher.value = nextTheme;
+    }
+    if (persist) {
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+      } catch (_err) {
+        // Ignore storage errors
+      }
+    }
+  }
 
   function loadState() {
     try {
@@ -210,6 +248,7 @@
 
     els.navOffersCount.textContent = String(state.offers.length);
     els.navActiveCount.textContent = `${activeBookings.length}/${Engine.MAX_ACTIVE_BOOKINGS}`;
+    els.navScheduleCount.textContent = String(getSevenDayScheduleItems(active.id, "All").length);
     els.navBalancePill.textContent = `${balance} cr`;
     els.navMentorCount.textContent = String(mentorBookings.length);
   }
@@ -721,6 +760,155 @@
     }).join("");
   }
 
+  function getLocalDayKey(date) {
+    const d = date instanceof Date ? date : new Date(date);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function getSevenDayWindowDates(baseNow = new Date()) {
+    const startOfToday = new Date(baseNow.getFullYear(), baseNow.getMonth(), baseNow.getDate());
+    const days = [];
+    for (let i = 0; i < 7; i += 1) {
+      const dayDate = new Date(startOfToday.getFullYear(), startOfToday.getMonth(), startOfToday.getDate() + i);
+      days.push({
+        index: i,
+        key: getLocalDayKey(dayDate),
+        date: dayDate,
+        label: dayDate.toLocaleDateString(undefined, {
+          weekday: "long",
+          month: "short",
+          day: "numeric",
+        }),
+      });
+    }
+    return days;
+  }
+
+  function getSevenDayScheduleItems(memberId, roleFilter = "All") {
+    const days = getSevenDayWindowDates(new Date());
+    const validKeys = new Set(days.map((d) => d.key));
+    const items = [];
+
+    for (const b of state.bookings) {
+      if (b.status !== "Booked" && b.status !== "Completed") continue;
+      const dayKey = getLocalDayKey(b.startAt);
+      if (!validKeys.has(dayKey)) continue;
+
+      if (b.learnerId === memberId && (roleFilter === "All" || roleFilter === "Learner")) {
+        items.push({ booking: b, role: "Learner", dayKey });
+      }
+      if (b.mentorId === memberId && (roleFilter === "All" || roleFilter === "Mentor")) {
+        items.push({ booking: b, role: "Mentor", dayKey });
+      }
+    }
+
+    items.sort(
+      (a, b) => new Date(a.booking.startAt).getTime() - new Date(b.booking.startAt).getTime()
+    );
+    return items;
+  }
+
+  function renderSchedule() {
+    const active = getActiveMember();
+    const memberById = Object.fromEntries(state.members.map((m) => [m.id, m]));
+    const days = getSevenDayWindowDates(new Date());
+    const items = getSevenDayScheduleItems(active.id, scheduleRoleFilter);
+
+    const bookedCount = items.filter((item) => item.booking.status === "Booked").length;
+    const completedCount = items.filter((item) => item.booking.status === "Completed").length;
+
+    els.scheduleSummaryGrid.innerHTML = `
+      <div class="wallet-stat-card">
+        <span>7-Day Commitments</span>
+        <strong>${items.length}</strong>
+      </div>
+      <div class="wallet-stat-card">
+        <span>Booked Upcoming</span>
+        <strong>${bookedCount}</strong>
+      </div>
+      <div class="wallet-stat-card">
+        <span>Completed in Window</span>
+        <strong>${completedCount}</strong>
+      </div>
+    `;
+
+    const grouped = Object.fromEntries(days.map((d) => [d.key, []]));
+    for (const item of items) {
+      grouped[item.dayKey].push(item);
+    }
+
+    els.scheduleDaysList.innerHTML = days
+      .map((day) => {
+        const dayItems = grouped[day.key];
+        const overlapIds = new Set();
+        for (let i = 0; i < dayItems.length; i += 1) {
+          for (let j = i + 1; j < dayItems.length; j += 1) {
+            const a = dayItems[i].booking;
+            const b = dayItems[j].booking;
+            if (Engine.slotsOverlap(a.startAt, a.durationMinutes, b.startAt, b.durationMinutes)) {
+              overlapIds.add(`${a.id}-${dayItems[i].role}`);
+              overlapIds.add(`${b.id}-${dayItems[j].role}`);
+            }
+          }
+        }
+
+        const rowsHtml =
+          dayItems.length === 0
+            ? `<div class="rec-meta">No Booked or Completed sessions scheduled for this date.</div>`
+            : `<div class="schedule-slots-stack">${dayItems
+                .map(({ booking, role }) => {
+                  const start = new Date(booking.startAt);
+                  const end = new Date(booking.endAt);
+                  const t1 = start.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+                  const t2 = end.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+                  const counterpartyId = role === "Learner" ? booking.mentorId : booking.learnerId;
+                  const counterparty = memberById[counterpartyId];
+                  const isOverlap = overlapIds.has(`${booking.id}-${role}`);
+                  return `
+                    <div class="schedule-slot-row ${isOverlap ? "is-overlap" : ""}">
+                      <div class="schedule-slot-time">${escapeHtml(`${t1} – ${t2}`)}</div>
+                      <div class="schedule-slot-body">
+                        <strong>${escapeHtml(booking.skillTitle)}</strong>
+                        <div class="rec-meta">
+                          ${role === "Learner" ? "Mentor" : "Learner"}: ${escapeHtml(
+                            counterparty ? counterparty.name : counterpartyId
+                          )} · ${booking.durationMinutes} min · ${booking.creditCost} cr
+                        </div>
+                      </div>
+                      <div class="schedule-slot-badges">
+                        <span class="mono-id">${escapeHtml(booking.id)}</span>
+                        <span class="badge ${role === "Learner" ? "badge-neutral" : "badge-mono"}">As ${role}</span>
+                        <span class="badge ${
+                          booking.status === "Booked" ? "badge-brand" : "badge-emerald"
+                        }">${escapeHtml(booking.status)}</span>
+                        ${isOverlap ? `<span class="badge badge-amber">Overlap Notice</span>` : ""}
+                      </div>
+                    </div>
+                  `;
+                })
+                .join("")}</div>`;
+
+        return `
+          <article class="schedule-day-card">
+            <div class="schedule-day-header">
+              <h2 class="schedule-day-title">
+                ${escapeHtml(day.label)}
+                ${day.index === 0 ? `<span class="badge badge-brand">Today</span>` : ""}
+              </h2>
+              <span class="badge badge-neutral">${dayItems.length} session${
+          dayItems.length === 1 ? "" : "s"
+        }</span>
+            </div>
+            ${rowsHtml}
+          </article>
+        `;
+      })
+      .join("");
+  }
+
   function renderAll() {
     renderMemberSwitcherAndNav();
     renderHeroSummary();
@@ -728,6 +916,7 @@
     renderMarketplace();
     renderLeaderboard();
     renderSessions();
+    renderSchedule();
     renderWallet();
     renderDraftSlots();
     renderMentorDesk();
@@ -742,6 +931,11 @@
   if (els.brandMark) {
     els.brandMark.addEventListener("click", () => switchView("marketplace"));
   }
+
+  els.themeSwitcher.addEventListener("change", (e) => {
+    applyTheme(e.target.value, true);
+    showToast(`Theme switched to ${e.target.value.charAt(0).toUpperCase() + e.target.value.slice(1)}`);
+  });
 
   els.memberSwitcher.addEventListener("change", (e) => {
     state.activeMemberId = e.target.value;
@@ -758,13 +952,14 @@
     state = Engine.buildDemoState(new Date());
     draftSlots = [];
     simResults = {};
+    applyTheme("light", true);
     setInlineAlert(els.marketFeedback, "");
     setInlineAlert(els.sessionsFeedback, "");
     setInlineAlert(els.createOfferFeedback, "");
     setInlineAlert(els.mentorBookingsFeedback, "");
     saveState();
     renderAll();
-    showToast("Demo data reset to clean initial SkillSwap state.", "success");
+    showToast("Demo data and theme reset to clean initial SkillSwap state.", "success");
   });
 
   [els.searchInput, els.categoryFilter, els.levelFilter, els.sortSelect].forEach((ctrl) => {
@@ -893,6 +1088,16 @@
     });
   });
 
+  els.scheduleFilterBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      scheduleRoleFilter = btn.dataset.scheduleFilter;
+      els.scheduleFilterBtns.forEach((b) =>
+        b.classList.toggle("is-active", b.dataset.scheduleFilter === scheduleRoleFilter)
+      );
+      renderSchedule();
+    });
+  });
+
   els.exportCsvBtn.addEventListener("click", () => {
     const active = getActiveMember();
     const csv = Engine.exportLedgerCsv(state, active.id);
@@ -1009,6 +1214,7 @@
     window.location.href = `mailto:snehaakumari26@gmail.com?subject=${topic}&body=${body}`;
   });
 
+  applyTheme(activeTheme, false);
   populateStaticSelects();
   renderAll();
 })();

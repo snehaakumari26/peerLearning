@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>PeerLearning · SkillSwap — Peer Skill Exchange &amp; Time-Credit Platform</title>
+    <script>
+      (function () {
+        try {
+          var t = window.localStorage.getItem("peerlearning_skillswap_theme_v1");
+          if (t === "light" || t === "dark" || t === "red") {
+            document.documentElement.setAttribute("data-theme", t);
+          }
+        } catch (_e) {}
+      })();
+    </script>
     <link rel="stylesheet" href="./web/styles.css" />
   </head>
   <body>
@@ -22,6 +32,14 @@
           </div>
 
           <div class="member-controls">
+            <label class="switcher-label" for="theme-switcher">
+              <span>Theme</span>
+              <select id="theme-switcher" class="control-select" aria-label="Select color theme">
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+                <option value="red">Red</option>
+              </select>
+            </label>
             <label class="switcher-label" for="member-switcher">
               <span>Demo Member</span>
               <select id="member-switcher" class="control-select" aria-label="Switch demo member"></select>
@@ -40,6 +58,10 @@
           <button type="button" class="nav-tab" data-view="sessions">
             My Sessions
             <span class="nav-pill" id="nav-active-count">0/3</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="schedule">
+            Upcoming Schedule
+            <span class="nav-pill" id="nav-schedule-count">0</span>
           </button>
           <button type="button" class="nav-tab" data-view="wallet">
             Credit Wallet
@@ -158,6 +180,26 @@
 
           <div id="sessions-feedback" class="inline-alert" hidden></div>
           <div id="sessions-list" class="sessions-stack"></div>
+        </section>
+
+        <!-- VIEW 2B: UPCOMING SCHEDULE (NEXT 7 DAYS) -->
+        <section id="view-schedule" class="view-panel" aria-labelledby="schedule-heading" hidden>
+          <div class="section-header">
+            <div>
+              <h1 id="schedule-heading">Upcoming Schedule (Next 7 Days)</h1>
+              <p class="section-sub">
+                Booked and Completed sessions grouped by date and start/end time so commitments and time conflicts are easy to scan.
+              </p>
+            </div>
+            <div class="segmented-group" role="group" aria-label="Filter schedule by role">
+              <button type="button" class="seg-btn is-active" data-schedule-filter="All">All</button>
+              <button type="button" class="seg-btn" data-schedule-filter="Learner">As Learner</button>
+              <button type="button" class="seg-btn" data-schedule-filter="Mentor">As Mentor</button>
+            </div>
+          </div>
+
+          <div id="schedule-summary-grid" class="schedule-summary-grid"></div>
+          <div id="schedule-days-list" class="schedule-days-list"></div>
         </section>
 
         <!-- VIEW 3: CREDIT WALLET -->
