@@ -6,10 +6,24 @@
     <title>PeerLearning · SkillSwap — Peer Skill Exchange</title>
     <script>
       (function () {
+        var presets = ["light", "read-night", "pink", "light-blue", "gray", "green", "red", "custom"];
         try {
           var t = window.localStorage.getItem("peerlearning_skillswap_theme_v1");
-          if (t === "light" || t === "dark" || t === "red") {
+          if (presets.indexOf(t) !== -1) {
             document.documentElement.setAttribute("data-theme", t);
+          }
+          if (t === "custom") {
+            var raw = window.localStorage.getItem("peerlearning_skillswap_custom_theme_v1");
+            if (raw) {
+              var c = JSON.parse(raw);
+              if (c && c.bg && c.surface && c.text && c.accent) {
+                var rootStyle = document.documentElement.style;
+                rootStyle.setProperty("--bg", c.bg);
+                rootStyle.setProperty("--surface", c.surface);
+                rootStyle.setProperty("--ink", c.text);
+                rootStyle.setProperty("--brand", c.accent);
+              }
+            }
           }
         } catch (_e) {}
       })();
@@ -36,8 +50,13 @@
               <span>Theme</span>
               <select id="theme-switcher" class="control-select" aria-label="Select color theme">
                 <option value="light">Light</option>
-                <option value="dark">Dark</option>
+                <option value="read-night">Read / Night</option>
+                <option value="pink">Pink</option>
+                <option value="light-blue">Light Blue</option>
+                <option value="gray">Gray</option>
+                <option value="green">Green</option>
                 <option value="red">Red</option>
+                <option value="custom">Custom</option>
               </select>
             </label>
             <label class="switcher-label" for="member-switcher">
@@ -48,6 +67,30 @@
               Reset Demo Data
             </button>
           </div>
+        </div>
+
+        <div id="custom-theme-bar" class="custom-theme-bar" hidden aria-label="Custom theme color controls">
+          <div class="custom-color-group">
+            <label class="color-picker-label" for="custom-bg-input">
+              <span>Background</span>
+              <input id="custom-bg-input" type="color" class="color-input" value="#f5f4ef" />
+            </label>
+            <label class="color-picker-label" for="custom-surface-input">
+              <span>Surface</span>
+              <input id="custom-surface-input" type="color" class="color-input" value="#ffffff" />
+            </label>
+            <label class="color-picker-label" for="custom-text-input">
+              <span>Text</span>
+              <input id="custom-text-input" type="color" class="color-input" value="#17171b" />
+            </label>
+            <label class="color-picker-label" for="custom-accent-input">
+              <span>Accent</span>
+              <input id="custom-accent-input" type="color" class="color-input" value="#c04324" />
+            </label>
+          </div>
+          <button type="button" id="reset-theme-btn" class="btn btn-secondary btn-sm">
+            Reset Theme
+          </button>
         </div>
 
         <nav class="nav-strip" aria-label="Primary Views">

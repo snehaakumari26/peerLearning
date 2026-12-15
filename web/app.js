@@ -7,10 +7,62 @@
   }
 
   const THEME_STORAGE_KEY = "peerlearning_skillswap_theme_v1";
-  const ALLOWED_THEMES = ["light", "dark", "red"];
+  const CUSTOM_THEME_STORAGE_KEY = "peerlearning_skillswap_custom_theme_v1";
+  const ALLOWED_THEMES = [
+    "light",
+    "read-night",
+    "pink",
+    "light-blue",
+    "gray",
+    "green",
+    "red",
+    "custom",
+  ];
+  const THEME_LABELS = {
+    light: "Light",
+    "read-night": "Read / Night",
+    pink: "Pink",
+    "light-blue": "Light Blue",
+    gray: "Gray",
+    green: "Green",
+    red: "Red",
+    custom: "Custom",
+  };
+  const DEFAULT_CUSTOM_THEME = {
+    bg: "#f5f4ef",
+    surface: "#ffffff",
+    text: "#17171b",
+    accent: "#c04324",
+  };
+  const CUSTOM_VAR_KEYS = [
+    "--bg",
+    "--surface",
+    "--surface-muted",
+    "--surface-tint",
+    "--ink",
+    "--ink-secondary",
+    "--ink-muted",
+    "--border",
+    "--border-strong",
+    "--brand",
+    "--brand-hover",
+    "--brand-ink",
+    "--brand-soft",
+    "--brand-border",
+    "--btn-primary-ink",
+    "--active-bg",
+    "--active-ink",
+    "--active-pill-bg",
+    "--top-leader-bg",
+    "--top-leader-border",
+    "--toast-bg",
+    "--toast-ink",
+    "--toast-border",
+  ];
 
   let state = loadState();
   let activeTheme = loadTheme();
+  let customTheme = loadCustomTheme();
   let activeTab = "marketplace";
   let selectedCategory = "All";
   let selectedLevel = "All";
@@ -21,6 +73,12 @@
   const els = {
     workspaceRoot: document.getElementById("workspace-root"),
     themeSwitcher: document.getElementById("theme-switcher"),
+    customThemeBar: document.getElementById("custom-theme-bar"),
+    customBgInput: document.getElementById("custom-bg-input"),
+    customSurfaceInput: document.getElementById("custom-surface-input"),
+    customTextInput: document.getElementById("custom-text-input"),
+    customAccentInput: document.getElementById("custom-accent-input"),
+    resetThemeBtn: document.getElementById("reset-theme-btn"),
     memberSwitcher: document.getElementById("member-switcher"),
     resetDemoBtn: document.getElementById("reset-demo-btn"),
     navTabs: Array.from(document.querySelectorAll(".nav-tab")),
@@ -79,6 +137,123 @@
     toastRegion: document.getElementById("toast-region"),
   };
 
+  function normalizeHex(hex, fallback) {
+    return typeof hex === "string" && /^#[0-9a-fA-F]{6}$/.test(hex) ? hex.toLowerCase() : fallback;
+  }
+
+  function hexToRgb(hex) {
+    const clean = hex.replace("#", "");
+    return {
+      r: parseInt(clean.slice(0, 2), 16),
+      g: parseInt(clean.slice(2, 4), 16),
+      b: parseInt(clean.slice(4, 6), 16),
+    };
+  }
+
+  function rgbToHex(r, g, b) {
+    const clamp = (n) => Math.max(0, Math.min(255, Math.round(n)));
+    return (
+      "#" +
+      [clamp(r), clamp(g), clamp(b)]
+        .map((v) => v.toString(16).padStart(2, "0"))
+        .join("")
+    );
+  }
+
+  function mixHex(hexA, hexB, weightB) {
+    const a = hexToRgb(hexA);
+    const b = hexToRgb(hexB);
+    const w = Math.max(0, Math.min(1, weightB));
+    return rgbToHex(
+      a.r * (1 - w) + b.r * w,
+      a.g * (1 - w) + b.g * w,
+      a.b * (1 - w) + b.b * w
+    );
+  }
+
+  function relativeLuminance(hex) {
+    const { r, g, b } = hexToRgb(hex);
+    const channel = (v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  }
+
+  function loadCustomTheme() {
+    try {
+      const raw = window.localStorage.getItem(CUSTOM_THEME_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          return {
+            bg: normalizeHex(parsed.bg, DEFAULT_CUSTOM_THEME.bg),
+            surface: normalizeHex(parsed.surface, DEFAULT_CUSTOM_THEME.surface),
+            text: normalizeHex(parsed.text, DEFAULT_CUSTOM_THEME.text),
+            accent: normalizeHex(parsed.accent, DEFAULT_CUSTOM_THEME.accent),
+          };
+        }
+      }
+    } catch (_err) {
+      // Ignore storage access errors
+    }
+    return { ...DEFAULT_CUSTOM_THEME };
+  }
+
+  function saveCustomTheme(colors) {
+    try {
+      window.localStorage.setItem(CUSTOM_THEME_STORAGE_KEY, JSON.stringify(colors));
+    } catch (_err) {
+      // Ignore storage errors
+    }
+  }
+
+  function clearCustomThemeVars() {
+    const rootStyle = document.documentElement.style;
+    rootStyle.colorScheme = "";
+    CUSTOM_VAR_KEYS.forEach((key) => rootStyle.removeProperty(key));
+  }
+
+  function applyCustomThemeVars(colors) {
+    const rootStyle = document.documentElement.style;
+    const isDarkSurface = relativeLuminance(colors.surface) < 0.32;
+    const isLightAccent = relativeLuminance(colors.accent) > 0.42;
+    rootStyle.colorScheme = isDarkSurface ? "dark" : "light";
+    rootStyle.setProperty("--bg", colors.bg);
+    rootStyle.setProperty("--surface", colors.surface);
+    rootStyle.setProperty("--surface-muted", mixHex(colors.surface, colors.bg, 0.45));
+    rootStyle.setProperty("--surface-tint", mixHex(colors.surface, colors.text, 0.09));
+    rootStyle.setProperty("--ink", colors.text);
+    rootStyle.setProperty("--ink-secondary", mixHex(colors.text, colors.surface, 0.26));
+    rootStyle.setProperty("--ink-muted", mixHex(colors.text, colors.surface, 0.45));
+    rootStyle.setProperty("--border", mixHex(colors.surface, colors.text, 0.14));
+    rootStyle.setProperty("--border-strong", mixHex(colors.surface, colors.text, 0.26));
+    rootStyle.setProperty("--brand", colors.accent);
+    rootStyle.setProperty("--brand-hover", mixHex(colors.accent, colors.text, 0.16));
+    rootStyle.setProperty("--brand-ink", colors.accent);
+    rootStyle.setProperty("--brand-soft", mixHex(colors.surface, colors.accent, 0.14));
+    rootStyle.setProperty("--brand-border", mixHex(colors.surface, colors.accent, 0.34));
+    rootStyle.setProperty("--btn-primary-ink", isLightAccent ? "#111317" : "#ffffff");
+    rootStyle.setProperty("--active-bg", colors.text);
+    rootStyle.setProperty("--active-ink", colors.surface);
+    rootStyle.setProperty(
+      "--active-pill-bg",
+      isDarkSurface ? "rgba(17, 19, 23, 0.16)" : "rgba(255, 255, 255, 0.2)"
+    );
+    rootStyle.setProperty("--top-leader-bg", mixHex(colors.surface, colors.accent, 0.08));
+    rootStyle.setProperty("--top-leader-border", mixHex(colors.surface, colors.accent, 0.32));
+    rootStyle.setProperty("--toast-bg", colors.text);
+    rootStyle.setProperty("--toast-ink", colors.surface);
+    rootStyle.setProperty("--toast-border", mixHex(colors.surface, colors.text, 0.2));
+  }
+
+  function syncCustomColorInputs() {
+    if (els.customBgInput) els.customBgInput.value = customTheme.bg;
+    if (els.customSurfaceInput) els.customSurfaceInput.value = customTheme.surface;
+    if (els.customTextInput) els.customTextInput.value = customTheme.text;
+    if (els.customAccentInput) els.customAccentInput.value = customTheme.accent;
+  }
+
   function loadTheme() {
     try {
       const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
@@ -95,9 +270,18 @@
     const nextTheme = ALLOWED_THEMES.includes(theme) ? theme : "light";
     activeTheme = nextTheme;
     document.documentElement.setAttribute("data-theme", nextTheme);
+    if (nextTheme === "custom") {
+      applyCustomThemeVars(customTheme);
+    } else {
+      clearCustomThemeVars();
+    }
     if (els.themeSwitcher) {
       els.themeSwitcher.value = nextTheme;
     }
+    if (els.customThemeBar) {
+      els.customThemeBar.hidden = nextTheme !== "custom";
+    }
+    syncCustomColorInputs();
     if (persist) {
       try {
         window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
@@ -799,8 +983,34 @@
 
   // Event Wiring
   els.themeSwitcher.addEventListener("change", (e) => {
-    applyTheme(e.target.value, true);
-    showToast(`Theme switched to ${e.target.value.charAt(0).toUpperCase() + e.target.value.slice(1)}`);
+    const nextTheme = e.target.value;
+    applyTheme(nextTheme, true);
+    showToast(`Theme switched to ${THEME_LABELS[nextTheme] || nextTheme}`);
+  });
+
+  function handleCustomColorInput() {
+    customTheme = {
+      bg: normalizeHex(els.customBgInput.value, DEFAULT_CUSTOM_THEME.bg),
+      surface: normalizeHex(els.customSurfaceInput.value, DEFAULT_CUSTOM_THEME.surface),
+      text: normalizeHex(els.customTextInput.value, DEFAULT_CUSTOM_THEME.text),
+      accent: normalizeHex(els.customAccentInput.value, DEFAULT_CUSTOM_THEME.accent),
+    };
+    saveCustomTheme(customTheme);
+    applyTheme("custom", true);
+  }
+
+  [els.customBgInput, els.customSurfaceInput, els.customTextInput, els.customAccentInput].forEach(
+    (inputEl) => {
+      inputEl.addEventListener("input", handleCustomColorInput);
+      inputEl.addEventListener("change", handleCustomColorInput);
+    }
+  );
+
+  els.resetThemeBtn.addEventListener("click", () => {
+    customTheme = { ...DEFAULT_CUSTOM_THEME };
+    saveCustomTheme(customTheme);
+    applyTheme("light", true);
+    showToast("Theme reset to Light default.", "success");
   });
 
   els.memberSwitcher.addEventListener("change", (e) => {
@@ -822,6 +1032,8 @@
     sessionStatusFilter = "All";
     els.searchInput.value = "";
     els.sortSelect.value = "rating_desc";
+    customTheme = { ...DEFAULT_CUSTOM_THEME };
+    saveCustomTheme(customTheme);
     applyTheme("light", true);
     populateStaticControls();
     els.levelPills.forEach((b) => b.classList.toggle("is-active", b.dataset.levelPill === "All"));
