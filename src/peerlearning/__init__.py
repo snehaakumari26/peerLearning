@@ -1,0 +1,63 @@
+"""PeerLearning core package for the SkillSwap hackathon challenge."""
+
+from .models import (
+    ALLOWED_CATEGORIES,
+    ALLOWED_DURATIONS,
+    ALLOWED_LEVELS,
+    BOOKING_WINDOW_DAYS,
+    INITIAL_CREDITS,
+    MAX_ACTIVE_BOOKINGS,
+    MAX_CREDIT_COST,
+    MAX_RATING,
+    MIN_CREDIT_COST,
+    MIN_RATING,
+    REFUND_FULL_THRESHOLD_SECONDS,
+    Booking,
+    DomainError,
+    LedgerEntry,
+    Member,
+    RatingRecord,
+    SkillOffer,
+    Slot,
+    format_iso,
+    parse_iso,
+)
+from .rules import (
+    SkillSwapEngine,
+    compute_refund_amount,
+    compute_wallet_balance,
+    slots_overlap,
+)
+from .seed import build_demo_engine
+from .simulator import PRESETS, list_simulation_presets, run_simulation_preset
+
+__all__ = [
+    "ALLOWED_CATEGORIES",
+    "ALLOWED_DURATIONS",
+    "ALLOWED_LEVELS",
+    "BOOKING_WINDOW_DAYS",
+    "Booking",
+    "DomainError",
+    "INITIAL_CREDITS",
+    "LedgerEntry",
+    "MAX_ACTIVE_BOOKINGS",
+    "MAX_CREDIT_COST",
+    "MAX_RATING",
+    "MIN_CREDIT_COST",
+    "MIN_RATING",
+    "Member",
+    "PRESETS",
+    "REFUND_FULL_THRESHOLD_SECONDS",
+    "RatingRecord",
+    "SkillOffer",
+    "SkillSwapEngine",
+    "Slot",
+    "build_demo_engine",
+    "compute_refund_amount",
+    "compute_wallet_balance",
+    "format_iso",
+    "list_simulation_presets",
+    "parse_iso",
+    "run_simulation_preset",
+    "slots_overlap",
+]
